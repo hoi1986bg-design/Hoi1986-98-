@@ -17,6 +17,7 @@ InpTrailingPips=70
 InpTrailingStepPips=1
 InpTrailStartPips=350
 InpBELockPips=10
+InpHoldSLUntilStart=false
 InpTakeProfitPips=0
 InpMaxSpreadPips=50
 InpDeletePendingOnFilter=true

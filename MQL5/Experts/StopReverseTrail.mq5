@@ -23,9 +23,13 @@
 //|  1 pip = 0.01$ -> 100 pip = 1.00$ (dung video 1).                |
 //|                                                                  |
 //|  Chay duoc tai khoan HEDGING va NETTING (chi giu 1 lenh).        |
+//|                                                                  |
+//|  v1.10: them InpHoldSLUntilStart (giu nguyen SL ban dau cho toi  |
+//|  khi lai >= InpTrailStartPips). Chien luoc video 4-5 nam o EA    |
+//|  rieng StraddleTrail.mq5 (cung bo may, khac thong so mac dinh).  |
 //+------------------------------------------------------------------+
 #property copyright   "hoi1986"
-#property version     "1.00"
+#property version     "1.10"
 #property description "Stop & Reverse Trail: cap Buy Stop/Sell Stop khi dung ngoai, trailing stop bam gia, dinh SL thi dao chieu."
 #property description "Mac dinh = thong so doc tu video 1 (XAUUSD M1): vao lenh +/-1.00$, SL 1.00$, trailing 1.00$, buoc 0.01$."
 #property description "Tu thich ung so le, hau to symbol, kieu khop lenh, het han lenh cho, stops/freeze level, lot step (USD / CENT / ECN)."
@@ -68,6 +72,7 @@ input double InpTrailingPips          = 100;   // Trailing: SL cach gia dong len
 input double InpTrailingStepPips      = 1;     // Buoc doi SL toi thieu (pip)
 input double InpTrailStartPips        = 0;     // Lai toi thieu de SL vuot qua diem hoa von (0 = trailing ngay)
 input double InpBELockPips            = 10;    // Khi chua du lai toi thieu: SL dung tai gia vao +/- X pip
+input bool   InpHoldSLUntilStart      = false; // Chua du lai toi thieu: GIU NGUYEN SL ban dau (video 4-5 = true)
 input double InpTakeProfitPips        = 0;     // Take Profit (pip, 0 = khong dat - video khong dung TP)
 
 input group "=== BO LOC ==="
@@ -94,7 +99,7 @@ input bool   InpShowPanel             = true;  // Hien bang thong tin tren bieu 
 //+------------------------------------------------------------------+
 //| Globals                                                          |
 //+------------------------------------------------------------------+
-#define EA_NAME   "Stop & Reverse Trail v1.00"
+#define EA_NAME   "Stop & Reverse Trail v1.10"
 #define LOG       "[SRT] "
 #define MAX_CACHE 16
 
@@ -773,9 +778,15 @@ int ManagePositions(const MqlTick &tk)
          if(trDist > 0.0)
            {
             double cand = NormDown(price - trDist);
-            if(trStart > 0.0 && price - open < trStart)
-               cand = MathMin(cand, NormDown(open + beLock)); // chua du lai: SL dung o diem hoa von
-            if(cand > target + half && (target <= 0.0 || cand >= target + trStep - half))
+            bool   hold = false;
+            if(trStart > 0.0 && price - open < trStart - half)
+              {
+               if(InpHoldSLUntilStart)
+                  hold = true;                                 // chua du lai: giu nguyen SL ban dau
+               else
+                  cand = MathMin(cand, NormDown(open + beLock)); // chua du lai: SL dung o diem hoa von
+              }
+            if(!hold && cand > target + half && (target <= 0.0 || cand >= target + trStep - half))
                target = cand;
            }
          if(target <= 0.0 || MathAbs(target - sl) < half)
@@ -807,9 +818,15 @@ int ManagePositions(const MqlTick &tk)
          if(trDist > 0.0)
            {
             double cand = NormUp(price + trDist);
-            if(trStart > 0.0 && open - price < trStart)
-               cand = MathMax(cand, NormUp(open - beLock));
-            if((target <= 0.0 || cand < target - half) && (target <= 0.0 || cand <= target - trStep + half))
+            bool   hold = false;
+            if(trStart > 0.0 && open - price < trStart - half)
+              {
+               if(InpHoldSLUntilStart)
+                  hold = true;
+               else
+                  cand = MathMax(cand, NormUp(open - beLock));
+              }
+            if(!hold && (target <= 0.0 || cand < target - half) && (target <= 0.0 || cand <= target - trStep + half))
                target = cand;
            }
          if(target <= 0.0 || MathAbs(target - sl) < half)
@@ -949,7 +966,7 @@ void FollowPendings(const MqlTick &tk, const ulong buyT, const double buyP, cons
    if(InpPendingFollowPips <= 0.0)
       return;
    double d      = EntryDist();
-   double step   = P(InpPendingFollowPips);
+   double step   = MathMax(P(InpPendingFollowPips), g_tick) - g_tick * 0.5; // dung sai lam tron
    double spread = tk.ask - tk.bid;
    double freeze = FreezeLevelDist();
 //--- gia di xuong xa -> keo Buy Stop xuong
@@ -1493,11 +1510,13 @@ int OnInit()
                g_sym, AccountInfoString(ACCOUNT_COMPANY), (string)AccountInfoInteger(ACCOUNT_LOGIN),
                (mm == ACCOUNT_MARGIN_MODE_RETAIL_HEDGING ? "HEDGING" : "NETTING"),
                g_digits, DoubleToString(g_point, g_digits), DoubleToString(g_pip, g_digits));
-   PrintFormat(LOG + "Lenh cho +/-%s | SL %s (%s) | Trailing %s buoc %s | Bat dau trailing qua hoa von khi lai %s | Dao chieu: %s",
-               DoubleToString(EntryDist(), g_digits), DoubleToString(SLDist(), g_digits),
-               (InpSLFromClosePrice ? "tu gia dong" : "tu gia vao"),
+   PrintFormat(LOG + "Lenh cho +/-%s (keo theo gia buoc %s) | SL %s (%s) | TP %s | Trailing %s buoc %s | Bat dau trailing khi lai %s (%s) | Dao chieu: %s",
+               DoubleToString(EntryDist(), g_digits), DoubleToString(P(InpPendingFollowPips), g_digits),
+               DoubleToString(SLDist(), g_digits), (InpSLFromClosePrice ? "tu gia dong" : "tu gia vao"),
+               DoubleToString(TPDist(), g_digits),
                DoubleToString(P(InpTrailingPips), g_digits), DoubleToString(P(InpTrailingStepPips), g_digits),
-               DoubleToString(P(InpTrailStartPips), g_digits), (InpReverseOnSL ? "BAT" : "TAT"));
+               DoubleToString(P(InpTrailStartPips), g_digits), (InpHoldSLUntilStart ? "giu SL ban dau" : "SL ve hoa von"),
+               (InpReverseOnSL ? "BAT" : "TAT"));
    PrintFormat(LOG + "Lot=%.2f | Tien te %s | StopsLevel=%d FreezeLevel=%d | Spread=%d point (%.1f pip), toi da %.1f pip",
                CalcLots(), AccountInfoString(ACCOUNT_CURRENCY),
                (int)SymbolInfoInteger(g_sym, SYMBOL_TRADE_STOPS_LEVEL),

@@ -2,10 +2,13 @@
 
 | EA | Mô tả | Tài liệu |
 |---|---|---|
-| **StopReverseTrail** (mới) | Chiến lược dựng lại từ 3 video: cặp Buy Stop / Sell Stop, trailing stop bám giá, chạm SL thì đảo chiều ngay | Tài liệu này |
+| **StraddleTrail** (mới nhất) | Video 4–5: cặp Buy Stop / Sell Stop kéo theo giá (±1.04), SL 1.30, TP 15, giữ SL tới khi lãi 0.65 rồi trailing 0.35, không đảo chiều | [docs/StraddleTrail.md](docs/StraddleTrail.md) |
+| **StopReverseTrail** | Video 1–3: cặp Buy Stop / Sell Stop, trailing stop bám giá, chạm SL thì đảo chiều ngay | Tài liệu này |
 | MomentumStopScalper (cũ) | EA scalping theo động lượng | [docs/MomentumStopScalper.md](docs/MomentumStopScalper.md) |
 
-Mã nguồn: [`MQL5/Experts/StopReverseTrail.mq5`](MQL5/Experts/StopReverseTrail.mq5) · Preset: [`MQL5/Presets/`](MQL5/Presets/)
+Mã nguồn: [`MQL5/Experts/StraddleTrail.mq5`](MQL5/Experts/StraddleTrail.mq5) · [`MQL5/Experts/StopReverseTrail.mq5`](MQL5/Experts/StopReverseTrail.mq5) · Preset: [`MQL5/Presets/`](MQL5/Presets/)
+
+Phần dưới đây mô tả **StopReverseTrail** (video 1–3). Hai EA dùng chung một bộ máy, nên mục 4 (cài đặt), 5 (nhiều sàn, USD/ECN/CENT), 6 (kiểm thử) và 8 (rủi ro) áp dụng cho cả hai.
 
 ---
 
@@ -99,6 +102,7 @@ Chi tiết kỹ thuật:
 | | `InpTrailingStepPips` | 1 | Bước dời SL tối thiểu |
 | | `InpTrailStartPips` | 0 | Lãi tối thiểu để SL được vượt qua điểm hoà vốn (0 = trailing ngay, như video 1 và 2) |
 | | `InpBELockPips` | 10 | Khi chưa đủ lãi tối thiểu, SL dừng ở giá vào ± X pip (video 3) |
+| | `InpHoldSLUntilStart` | false | `true`: khi chưa đủ lãi tối thiểu thì giữ nguyên SL ban đầu, không kéo (cách chạy của video 4–5) |
 | | `InpTakeProfitPips` | 0 | TP (0 = không đặt, như cả 3 video) |
 | Bộ lọc | `InpMaxSpreadPips` | 50 | Spread tối đa để vào lệnh (0 = tắt) |
 | | `InpDeletePendingOnFilter` | true | Xoá cặp lệnh chờ khi bộ lọc chặn |
@@ -126,10 +130,10 @@ Cả 3 preset đều dùng lot theo số dư (0.01 lot / 139), không TP, spread
 ## 4. Cài đặt và biên dịch ra `.ex5`
 
 1. MT5 → **File → Open Data Folder**.
-2. Chép `StopReverseTrail.mq5` vào `MQL5/Experts/`, và các file `.set` vào `MQL5/Presets/`.
-3. Mở **MetaEditor** (F4), mở file `StopReverseTrail.mq5`, bấm **F7 (Compile)**. File `StopReverseTrail.ex5` được tạo cùng thư mục.
-4. Trong MT5: Navigator → Expert Advisors → Refresh → kéo **StopReverseTrail** vào biểu đồ **XAUUSD M1** (hoặc tên có hậu tố của sàn, ví dụ `XAUUSDm`, `XAUUSD.r`, `XAUUSD+`).
-5. Tab **Inputs → Load** để nạp preset. Bật nút **Algo Trading**.
+2. Chép `StopReverseTrail.mq5` và `StraddleTrail.mq5` vào `MQL5/Experts/`, và các file `.set` vào `MQL5/Presets/`.
+3. Mở **MetaEditor** (F4), mở từng file `.mq5`, bấm **F7 (Compile)**. Các file `StopReverseTrail.ex5` và `StraddleTrail.ex5` được tạo cùng thư mục.
+4. Trong MT5: Navigator → Expert Advisors → Refresh → kéo EA vào biểu đồ **XAUUSD** (hoặc tên có hậu tố của sàn, ví dụ `XAUUSDm`, `XAUUSD.e`, `XAUUSD.r`, `XAUUSD+`). Video 1–3 dùng M1, video 4–5 dùng M5; EA chạy theo tick nên khung thời gian không ảnh hưởng.
+5. StopReverseTrail: tab **Inputs → Load** để nạp preset của video 1, 2 hoặc 3. StraddleTrail đã có sẵn thông số video 4–5, không cần nạp. Bật nút **Algo Trading**.
 
 ---
 
