@@ -147,6 +147,7 @@ Các tham số còn lại (bộ lọc spread, giờ giao dịch, giới hạn l�
 - Chạy trên **GTC, Vantage, KVB, Exness** và mọi sàn MT5 khác, tài khoản **USD, ECN, CENT**, Hedging hoặc Netting. EA tự thích ứng số lẻ, kiểu khớp lệnh, stops/freeze level, lot step… (bảng ở [README mục 5](../README.md#5-chạy-trên-nhiều-sàn-và-nhiều-loại-tài-khoản)).
 - Tài khoản **CENT**: lot theo số dư tự quy đổi. Ví dụ số dư 36,635 USC (= 366$) cho 1.00 lot cent, tương đương 0.01 lot chuẩn, đúng tỉ lệ rủi ro như video. Nếu muốn rủi ro mỗi lệnh theo % thì đặt `InpLotMode = 2` và `InpRiskPercent` (ví dụ 0.35%).
 - Sàn có **stops level lớn hơn 0.35** với vàng: EA tự nới trailing cho đủ khoảng cách tối thiểu. Kết quả khi đó sẽ khác video một chút.
+- **Bot không vào lệnh?** Đọc dòng `TRANG THAI` trên bảng của EA và làm theo bảng ở [README: Bot không vào lệnh?](../README.md#bot-không-vào-lệnh). Từ v1.01, EA ghi rõ lý do, hiện mã lỗi gần nhất của sàn kèm cách sửa, và bật cửa sổ cảnh báo khi người dùng cần xử lý (Algo Trading tắt, mật khẩu investor, sai symbol, thiếu ký quỹ…).
 
 ---
 

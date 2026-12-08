@@ -135,6 +135,28 @@ Cả 3 preset đều dùng lot theo số dư (0.01 lot / 139), không TP, spread
 4. Trong MT5: Navigator → Expert Advisors → Refresh → kéo EA vào biểu đồ **XAUUSD** (hoặc tên có hậu tố của sàn, ví dụ `XAUUSDm`, `XAUUSD.e`, `XAUUSD.r`, `XAUUSD+`). Video 1–3 dùng M1, video 4–5 dùng M5; EA chạy theo tick nên khung thời gian không ảnh hưởng.
 5. StopReverseTrail: tab **Inputs → Load** để nạp preset của video 1, 2 hoặc 3. StraddleTrail đã có sẵn thông số video 4–5, không cần nạp. Bật nút **Algo Trading**.
 
+### Bot không vào lệnh?
+
+1. **EA chỉ chạy trên MT5 máy tính (Windows/Mac) hoặc VPS.** App MT5 trên điện thoại không chạy được EA, chỉ dùng để xem lệnh mà EA đặt. Máy tính hoặc VPS phải mở MT5 liên tục.
+2. **Góc trên bên phải biểu đồ** phải có tên EA kèm biểu tượng mũ màu xanh. Mũ xám nghĩa là EA chưa được phép giao dịch.
+3. **Dòng `TRANG THAI`** (dòng thứ 2 của bảng EA ở góc trên bên trái) ghi lý do. Từ StraddleTrail v1.01 / StopReverseTrail v1.11, EA còn hiện cửa sổ cảnh báo (Alert) khi gặp lỗi cần người dùng sửa.
+
+| `TRANG THAI` bắt đầu bằng | Cách xử lý |
+|---|---|
+| `Nut 'Algo Trading' ... dang TAT` | Bấm nút **Algo Trading** trên thanh công cụ cho chuyển màu xanh |
+| `EA chua duoc phep giao dich` | Bấm F7 trên biểu đồ → tab **Common** → tích **Allow Algo Trading** → OK |
+| `Tai khoan khong duoc giao dich` | Đang đăng nhập bằng mật khẩu **investor** (chỉ xem). Đăng nhập lại bằng mật khẩu chính |
+| `San khong cho phep giao dich bang EA` | Sàn tắt giao dịch tự động cho tài khoản này: hỏi sàn hoặc dùng tài khoản khác |
+| `San khong cho mo lenh moi tren ma ...` | Sai symbol. Mở biểu đồ vàng có trong Market Watch của đúng tài khoản (tên có thể có hậu tố như `XAUUSDm`, `XAUUSDc`, `XAUUSD.e`) |
+| `Spread cao ... > toi da ...` | Spread vàng lớn hơn 0.50$ (`InpMaxSpreadPips = 50`). Chờ spread giảm, hoặc tăng `InpMaxSpreadPips` |
+| `Khong du ky quy ...` | Nạp thêm tiền hoặc giảm lot |
+| `Dat lenh cho THAT BAI` hoặc `San vua tu choi lenh` | Đọc dòng **`Loi gan nhat`** trên bảng (mã lỗi của sàn kèm cách sửa), hoặc tab **Experts** |
+| `Chua nhan duoc gia` | Thị trường đóng cửa hoặc chưa kết nối |
+| `Cho gia cham lenh cho` | **EA đang chạy bình thường.** Đã đặt Buy Stop và Sell Stop cách giá ±1.04 (StraddleTrail) hoặc ±1.00 (StopReverseTrail). Lệnh chỉ khớp khi giá chạm mức lệnh chờ. StraddleTrail còn kéo lệnh chờ theo giá, nên giá phải chạy một mạch đủ 1.04 theo một chiều. Lệnh chờ nằm ở tab **Trade** (điện thoại: mục lệnh chờ) |
+| `Dang giu lenh, trailing SL` | Đang có lệnh mở |
+
+4. Vẫn chưa rõ thì chụp màn hình biểu đồ (thấy bảng EA) và tab **Experts**, **Journal** rồi gửi lại.
+
 ---
 
 ## 5. Chạy trên nhiều sàn và nhiều loại tài khoản

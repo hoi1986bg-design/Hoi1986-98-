@@ -27,9 +27,15 @@
 //|  v1.10: them InpHoldSLUntilStart (giu nguyen SL ban dau cho toi  |
 //|  khi lai >= InpTrailStartPips). Chien luoc video 4-5 nam o EA    |
 //|  rieng StraddleTrail.mq5 (cung bo may, khac thong so mac dinh).  |
+//|                                                                  |
+//|  v1.11: chan doan "vi sao khong vao lenh": bang thong tin        |
+//|  hien TRANG THAI o dong 2 + LOI GAN NHAT tu san (kem cach sua);  |
+//|  popup canh bao khi bi chan (Algo Trading tat, chua tick Allow   |
+//|  Algo Trading, mat khau investor, sai symbol, thieu ky quy, san  |
+//|  tu choi lenh). Logic giao dich khong doi.                       |
 //+------------------------------------------------------------------+
 #property copyright   "hoi1986"
-#property version     "1.10"
+#property version     "1.11"
 #property description "Stop & Reverse Trail: cap Buy Stop/Sell Stop khi dung ngoai, trailing stop bam gia, dinh SL thi dao chieu."
 #property description "Mac dinh = thong so doc tu video 1 (XAUUSD M1): vao lenh +/-1.00$, SL 1.00$, trailing 1.00$, buoc 0.01$."
 #property description "Tu thich ung so le, hau to symbol, kieu khop lenh, het han lenh cho, stops/freeze level, lot step (USD / CENT / ECN)."
@@ -99,7 +105,7 @@ input bool   InpShowPanel             = true;  // Hien bang thong tin tren bieu 
 //+------------------------------------------------------------------+
 //| Globals                                                          |
 //+------------------------------------------------------------------+
-#define EA_NAME   "Stop & Reverse Trail v1.10"
+#define EA_NAME   "Stop & Reverse Trail v1.11"
 #define LOG       "[SRT] "
 #define MAX_CACHE 16
 
@@ -140,6 +146,30 @@ ulong    g_lastProcessMs  = 0;
 ulong    g_lastErrPrintMs = 0;
 uint     g_lastErrCode    = 0;
 bool     g_busy           = false;
+string   g_lastErr        = "";    // loi gan nhat tu san (hien tren bang thong tin)
+int      g_blockCode      = 0;     // ly do dang chan vao lenh (BLK_*)
+uint     g_failCode       = 0;     // ma loi dat lenh lien tiep gan nhat
+int      g_failCount      = 0;     // so lan dat lenh loi lien tiep
+
+//--- ly do khong vao lenh
+#define BLK_NONE    0
+#define BLK_CONNECT 1
+#define BLK_ALGO    2
+#define BLK_EA      3
+#define BLK_ACCOUNT 4
+#define BLK_BROKER  5
+#define BLK_DAY     6
+#define BLK_SPREAD  7
+#define BLK_TIME    8
+#define BLK_SYMBOL  9
+#define BLK_MARGIN  10
+#define BLK_NOTICK  11
+
+//--- canh bao popup (moi loai toi da 1 lan / 10 phut)
+#define MAX_ALERTS  16
+string   g_alKey[MAX_ALERTS];
+ulong    g_alMs[MAX_ALERTS];
+int      g_alN = 0;
 
 //--- bo nho dem position (de biet gia vao / SL cuoi khi lenh dong)
 long     g_cId[MAX_CACHE];
@@ -230,6 +260,113 @@ void Event(const string s)
    Print(LOG, s);
   }
 
+//--- Canh bao popup: moi loai (key) toi da 1 lan / 10 phut. Trong tester chi ghi log.
+void Notify(const string key, const string msg)
+  {
+   ulong now = GetTickCount64();
+   int   k   = -1;
+   for(int i = 0; i < g_alN; i++)
+      if(g_alKey[i] == key)
+        {
+         k = i;
+         break;
+        }
+   if(k >= 0 && now >= g_alMs[k] && now - g_alMs[k] < 600000)
+      return;
+   if(k < 0)
+     {
+      if(g_alN < MAX_ALERTS)
+        {
+         k = g_alN;
+         g_alN++;
+        }
+      else
+         k = 0;
+     }
+   g_alKey[k] = key;
+   g_alMs[k]  = now;
+   if(g_isTester)
+      Print(LOG, msg);
+   else
+      Alert(LOG, msg);
+  }
+
+//--- Dang bi chan vao lenh: ghi log 1 lan moi khi ly do doi, popup neu nguoi dung phai xu ly
+void SetBlocked(const int code, const string why)
+  {
+   g_status = why;
+   if(code == g_blockCode)
+      return;
+   g_blockCode = code;
+   Print(LOG, "KHONG VAO LENH: ", why);
+   if(code == BLK_ALGO || code == BLK_EA || code == BLK_ACCOUNT || code == BLK_BROKER ||
+      code == BLK_SYMBOL || code == BLK_MARGIN)
+      Notify("BLK" + IntegerToString(code), "KHONG VAO LENH DUOC: " + why);
+  }
+
+void ClearBlocked()
+  {
+   if(g_blockCode == BLK_NONE)
+      return;
+   g_blockCode = BLK_NONE;
+   Print(LOG, "Het bi chan -> EA tiep tuc dat lenh");
+  }
+
+//--- Goi y cach xu ly theo ma loi cua san
+string RetcodeHint(const uint rc)
+  {
+   switch(rc)
+     {
+      case TRADE_RETCODE_CLIENT_DISABLES_AT:
+         return "nut Algo Trading dang TAT -> bam de bat (mau xanh)";
+      case TRADE_RETCODE_SERVER_DISABLES_AT:
+         return "san tat giao dich bang EA tren tai khoan nay";
+      case TRADE_RETCODE_TRADE_DISABLED:
+         return "san khoa giao dich ma nay -> mo bieu do dung ma vang cua loai tai khoan";
+      case TRADE_RETCODE_MARKET_CLOSED:
+         return "thi truong dang dong cua, EA tu thu lai moi phut";
+      case TRADE_RETCODE_NO_MONEY:
+         return "khong du ky quy -> nap them hoac giam lot";
+      case TRADE_RETCODE_INVALID_VOLUME:
+         return "lot khong hop le voi san -> chinh lai lot";
+      case TRADE_RETCODE_INVALID_STOPS:
+         return "SL/TP hoac gia lenh cho qua gan gia hien tai";
+      case TRADE_RETCODE_INVALID_EXPIRATION:
+         return "san khong nhan kieu het han lenh cho";
+      case TRADE_RETCODE_INVALID_FILL:
+         return "san khong nhan kieu khop lenh";
+      case TRADE_RETCODE_LIMIT_ORDERS:
+         return "vuot so lenh cho toi da san cho phep";
+      case TRADE_RETCODE_ONLY_REAL:
+         return "ma nay chi giao dich duoc tren tai khoan that";
+      case 10044:
+         return "san chi cho dong lenh tren ma nay";
+     }
+   return "";
+  }
+
+//--- Dat/mo lenh bi tu choi: dem so lan lien tiep, popup khi loi can nguoi dung xu ly
+void EntryFailed(const uint rc)
+  {
+   if(rc == g_failCode)
+      g_failCount++;
+   else
+     {
+      g_failCode  = rc;
+      g_failCount = 1;
+     }
+   if(rc == TRADE_RETCODE_MARKET_CLOSED)
+      return; // cuoi tuan / gio nghi: chi hien tren bang, khong popup
+   bool hard = (rc == TRADE_RETCODE_NO_MONEY || rc == TRADE_RETCODE_TRADE_DISABLED ||
+                rc == TRADE_RETCODE_SERVER_DISABLES_AT || rc == TRADE_RETCODE_CLIENT_DISABLES_AT ||
+                rc == TRADE_RETCODE_ONLY_REAL || rc == TRADE_RETCODE_INVALID_VOLUME ||
+                rc == TRADE_RETCODE_INVALID_EXPIRATION || rc == TRADE_RETCODE_INVALID_FILL ||
+                rc == TRADE_RETCODE_LIMIT_ORDERS || rc == TRADE_RETCODE_LIMIT_VOLUME ||
+                rc == 10040 || rc == 10042 || rc == 10043 || rc == 10044);
+   if(hard || g_failCount >= 3)
+      Notify("ERR" + IntegerToString((long)rc), "San tu choi lenh: " + g_lastErr);
+  }
+
 //+------------------------------------------------------------------+
 //| Khoang cach (ton trong stops level cua san)                      |
 //+------------------------------------------------------------------+
@@ -304,6 +441,16 @@ bool MarginOk(const ENUM_ORDER_TYPE type, const double lots, const double price)
    if(!OrderCalcMargin(mt, g_sym, lots, price, margin))
       return true; // khong tinh duoc -> de may chu quyet dinh
    return (AccountInfoDouble(ACCOUNT_MARGIN_FREE) > margin * 1.05);
+  }
+
+string MarginMsg(const ENUM_ORDER_TYPE type, const double lots, const double price)
+  {
+   double margin = 0.0;
+   ENUM_ORDER_TYPE mt = (type == ORDER_TYPE_BUY_STOP || type == ORDER_TYPE_BUY) ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
+   if(!OrderCalcMargin(mt, g_sym, lots, price, margin))
+      margin = 0.0;
+   return StringFormat("Khong du ky quy: lot %.2f can %.2f, ky quy trong %.2f %s -> nap them hoac giam lot",
+                       lots, margin, AccountInfoDouble(ACCOUNT_MARGIN_FREE), AccountInfoString(ACCOUNT_CURRENCY));
   }
 
 //+------------------------------------------------------------------+
@@ -400,6 +547,7 @@ bool SendRequest(MqlTradeRequest &req, MqlTradeResult &res, const bool needFill,
 //+------------------------------------------------------------------+
 void OnTradeFail(const string what, const MqlTradeResult &res, const bool entry)
   {
+   int   le   = GetLastError();
    uint  rc   = res.retcode;
    ulong wait = 1000;
    switch(rc)
@@ -455,10 +603,17 @@ void OnTradeFail(const string what, const MqlTradeResult &res, const bool entry)
          g_mgmtBlockMs = until;
      }
 
+   string hint = RetcodeHint(rc);
+   g_lastErr = StringFormat("%s %s: ma %u (%s)", TimeToString(TimeCurrent(), TIME_SECONDS), what, rc, res.comment);
+   if(rc == 0)
+      g_lastErr += StringFormat(" loi %d", le);
+   if(hint != "")
+      g_lastErr += " -> " + hint;
+
    ulong now = NowMs();
    if(rc != g_lastErrCode || now < g_lastErrPrintMs || now - g_lastErrPrintMs >= 5000)
      {
-      PrintFormat(LOG + "%s that bai: retcode=%u (%s), loi=%d", what, rc, res.comment, GetLastError());
+      PrintFormat(LOG + "%s that bai: retcode=%u (%s), loi=%d", what, rc, res.comment, le);
       g_lastErrCode    = rc;
       g_lastErrPrintMs = now;
      }
@@ -570,11 +725,13 @@ bool PlacePending(const ENUM_ORDER_TYPE type, const double price, const double s
    req.comment    = InpOrderComment;
    if(SendRequest(req, res, true, true))
      {
+      g_failCount = 0;
       Event(StringFormat("Dat %s %.2f lot @ %s, SL %s", TypeName(type), lots,
                          DoubleToString(price, g_digits), DoubleToString(sl, g_digits)));
       return true;
      }
    OnTradeFail("Dat " + TypeName(type), res, true);
+   EntryFailed(res.retcode);
    return false;
   }
 
@@ -708,6 +865,7 @@ bool OpenMarket(const ENUM_ORDER_TYPE type, const MqlTick &tk, const double lots
    req.comment   = InpOrderComment;
    if(SendRequest(req, res, true, false))
      {
+      g_failCount = 0;
       Event(StringFormat("DAO CHIEU -> %s %.2f lot @ %s, SL %s", TypeName(type), lots,
                          DoubleToString(res.price > 0.0 ? res.price : price, g_digits), DoubleToString(sl, g_digits)));
       return true;
@@ -719,12 +877,14 @@ bool OpenMarket(const ENUM_ORDER_TYPE type, const MqlTick &tk, const double lots
       req.tp = 0.0;
       if(SendRequest(req, res, true, false))
         {
+         g_failCount = 0;
          Event(StringFormat("DAO CHIEU -> %s %.2f lot (san khong nhan SL kem lenh, EA se dat SL ngay)",
                             TypeName(type), lots));
          return true;
         }
      }
    OnTradeFail("Mo lenh dao chieu " + TypeName(type), res, true);
+   EntryFailed(res.retcode);
    return false;
   }
 
@@ -935,29 +1095,39 @@ void CloseAllPositions()
      }
   }
 
-//--- Dat cap lenh cho quanh gia (thieu ben nao dat ben do)
-void PlaceStraddle(const MqlTick &tk, const bool needBuy, const bool needSell)
+//--- Dat cap lenh cho quanh gia (thieu ben nao dat ben do). Tra ve true neu dat du.
+bool PlaceStraddle(const MqlTick &tk, const bool needBuy, const bool needSell)
   {
    ENUM_SYMBOL_TRADE_MODE tm = (ENUM_SYMBOL_TRADE_MODE)SymbolInfoInteger(g_sym, SYMBOL_TRADE_MODE);
    double d      = EntryDist();
    double spread = tk.ask - tk.bid;
    double lots   = CalcLots();
+   bool   ok     = true;
    if(needBuy && tm != SYMBOL_TRADE_MODE_SHORTONLY)
      {
       double price = NormUp(tk.ask + d);
-      if(MarginOk(ORDER_TYPE_BUY_STOP, lots, price))
-         PlacePending(ORDER_TYPE_BUY_STOP, price, spread, lots);
-      else
-         g_status = "Khong du ky quy de dat Buy Stop";
+      if(!MarginOk(ORDER_TYPE_BUY_STOP, lots, price))
+        {
+         SetBlocked(BLK_MARGIN, MarginMsg(ORDER_TYPE_BUY_STOP, lots, price));
+         return false;
+        }
+      if(!PlacePending(ORDER_TYPE_BUY_STOP, price, spread, lots))
+         ok = false;
      }
    if(needSell && tm != SYMBOL_TRADE_MODE_LONGONLY)
      {
       double price = NormDown(tk.bid - d);
-      if(MarginOk(ORDER_TYPE_SELL_STOP, lots, price))
-         PlacePending(ORDER_TYPE_SELL_STOP, price, spread, lots);
-      else
-         g_status = "Khong du ky quy de dat Sell Stop";
+      if(!MarginOk(ORDER_TYPE_SELL_STOP, lots, price))
+        {
+         SetBlocked(BLK_MARGIN, MarginMsg(ORDER_TYPE_SELL_STOP, lots, price));
+         return false;
+        }
+      if(!PlacePending(ORDER_TYPE_SELL_STOP, price, spread, lots))
+         ok = false;
      }
+   if(!ok)
+      g_status = "Dat lenh cho THAT BAI -> xem dong 'Loi gan nhat' ben duoi";
+   return ok;
   }
 
 //--- Tuy chon: keo cap lenh cho theo gia neu gia bo di qua xa
@@ -988,33 +1158,38 @@ void FollowPendings(const MqlTick &tk, const ulong buyT, const double buyP, cons
 //+------------------------------------------------------------------+
 //| Kiem tra quyen giao dich                                         |
 //+------------------------------------------------------------------+
-bool TradingAllowed(string &why)
+bool TradingAllowed(string &why, int &code)
   {
    if(g_isTester)
       return true;
    if(TerminalInfoInteger(TERMINAL_CONNECTED) == 0)
      {
-      why = "Mat ket noi may chu";
+      why  = "Mat ket noi may chu (kiem tra internet / dang nhap tai khoan)";
+      code = BLK_CONNECT;
       return false;
      }
    if(TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) == 0)
      {
-      why = "Nut Algo Trading tren terminal dang TAT";
+      why  = "Nut 'Algo Trading' tren thanh cong cu MT5 dang TAT -> bam de bat (mau xanh)";
+      code = BLK_ALGO;
       return false;
      }
    if(MQLInfoInteger(MQL_TRADE_ALLOWED) == 0)
      {
-      why = "EA chua duoc phep giao dich (tick 'Allow Algo Trading')";
+      why  = "EA chua duoc phep giao dich -> bam F7 tren bieu do, tab Common, tick 'Allow Algo Trading'";
+      code = BLK_EA;
       return false;
      }
    if(AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) == 0)
      {
-      why = "Tai khoan khong duoc phep giao dich (dang dung mat khau investor?)";
+      why  = "Tai khoan khong duoc giao dich (dang nhap bang mat khau INVESTOR / chi xem?) -> dang nhap mat khau chinh";
+      code = BLK_ACCOUNT;
       return false;
      }
    if(AccountInfoInteger(ACCOUNT_TRADE_EXPERT) == 0)
      {
-      why = "San khong cho phep giao dich bang EA tren tai khoan nay";
+      why  = "San khong cho phep giao dich bang EA tren tai khoan nay";
+      code = BLK_BROKER;
       return false;
      }
    return true;
@@ -1039,28 +1214,33 @@ bool InTradingTime()
    return (now >= st || now < en); // khung gio qua dem
   }
 
-bool EntryFiltersOk(const MqlTick &tk, string &why)
+bool EntryFiltersOk(const MqlTick &tk, string &why, int &code)
   {
    if(g_dayHalted)
      {
-      why = "Da cham gioi han trong ngay -> tam dung den ngay moi";
+      why  = "Da cham gioi han trong ngay -> tam dung den ngay moi";
+      code = BLK_DAY;
       return false;
      }
    double spread = tk.ask - tk.bid;
    if(InpMaxSpreadPips > 0.0 && spread > P(InpMaxSpreadPips) + g_tick * 0.5)
      {
-      why = StringFormat("Spread cao %.1f pip > %.1f pip -> tam dung vao lenh", spread / g_pip, InpMaxSpreadPips);
+      why  = StringFormat("Spread cao %.1f pip > toi da %.1f pip -> cho spread giam (hoac tang InpMaxSpreadPips)",
+                          spread / g_pip, InpMaxSpreadPips);
+      code = BLK_SPREAD;
       return false;
      }
    if(!InTradingTime())
      {
-      why = "Ngoai khung gio giao dich";
+      why  = "Ngoai khung gio giao dich (InpUseTimeFilter)";
+      code = BLK_TIME;
       return false;
      }
    ENUM_SYMBOL_TRADE_MODE tm = (ENUM_SYMBOL_TRADE_MODE)SymbolInfoInteger(g_sym, SYMBOL_TRADE_MODE);
    if(tm == SYMBOL_TRADE_MODE_DISABLED || tm == SYMBOL_TRADE_MODE_CLOSEONLY)
      {
-      why = "San khong cho mo lenh moi tren ma nay";
+      why  = "San khong cho mo lenh moi tren ma " + g_sym + " -> mo bieu do dung ma vang cua loai tai khoan";
+      code = BLK_SYMBOL;
       return false;
      }
    return true;
@@ -1195,6 +1375,7 @@ void UpdatePanel(const bool force)
    ScanPendings(bT, bP, sT, sP, oth);
 
    string s = EA_NAME + "\n";
+   s += "TRANG THAI: " + g_status + "\n";
    s += StringFormat("%s | Magic %s | 1 pip = %s | Spread %.1f pip (toi da %.1f)\n",
                      g_sym, (string)InpMagic, DoubleToString(g_pip, g_digits), (tk.ask - tk.bid) / g_pip, InpMaxSpreadPips);
    s += StringFormat("Lenh cho +/-%s | SL %s | Trailing %s | Dao chieu: %s | Lot %.2f\n",
@@ -1205,7 +1386,8 @@ void UpdatePanel(const bool force)
                      (bT > 0 ? DoubleToString(bP, g_digits) : "-"), (sT > 0 ? DoubleToString(sP, g_digits) : "-"));
    s += StringFormat("Hom nay: %d lenh | Lai gop %.2f | Phi %.2f | Swap %.2f | RONG %.2f %s\n",
                      g_dTrades, g_dProfit, g_dComm + g_dFee, g_dSwap, net, cur);
-   s += "Trang thai: " + g_status + "\n";
+   if(g_lastErr != "")
+      s += "Loi gan nhat: " + g_lastErr + "\n";
    s += "Su kien: " + g_lastEvent;
    Comment(s);
   }
@@ -1217,14 +1399,18 @@ void ProcessCore()
   {
    MqlTick tk;
    if(!SymbolInfoTick(g_sym, tk) || tk.bid <= 0.0 || tk.ask <= 0.0 || tk.ask < tk.bid)
+     {
+      SetBlocked(BLK_NOTICK, "Chua nhan duoc gia " + g_sym + " (thi truong dong cua / chua ket noi?)");
       return;
+     }
    g_lastProcessMs = GetTickCount64();
    CheckNewDay();
 
-   string why = "";
-   if(!TradingAllowed(why))
+   string why  = "";
+   int    code = BLK_NONE;
+   if(!TradingAllowed(why, code))
      {
-      g_status = why;
+      SetBlocked(code, why);
       return;
      }
 
@@ -1236,7 +1422,7 @@ void ProcessCore()
      {
       CloseAllPositions();
       DeleteAllPendings();
-      g_status = "Da cham gioi han trong ngay -> tam dung den ngay moi";
+      SetBlocked(BLK_DAY, "Da cham gioi han trong ngay -> tam dung den ngay moi");
       return;
      }
 
@@ -1266,11 +1452,12 @@ void ProcessCore()
          if(n > 0)
             Event(StringFormat("Lenh cho da khop -> xoa %d lenh cho con lai (OCO)", n));
         }
+      ClearBlocked();
       g_status = "Dang giu lenh, trailing SL";
       return;
      }
 
-   bool filtersOk = EntryFiltersOk(tk, why);
+   bool filtersOk = EntryFiltersOk(tk, why, code);
 
 //--- 3. Vua dinh SL -> dao chieu ngay
    if(g_revPending)
@@ -1328,12 +1515,12 @@ void ProcessCore()
          if(n > 0)
             Event("Bo loc chan vao lenh -> xoa cap lenh cho (" + why + ")");
         }
-      g_status = why;
+      SetBlocked(code, why);
       return;
      }
    if(!canEntry)
      {
-      g_status = "Tam khoa vao lenh sau loi tu san";
+      g_status = "San vua tu choi lenh -> tam dung roi thu lai (xem dong 'Loi gan nhat')";
       return;
      }
 
@@ -1342,12 +1529,15 @@ void ProcessCore()
       ulong waitMs = (ulong)MathMax(0, InpFlatWaitSec) * 1000;
       if(g_lastCloseMs > 0 && Elapsed(g_lastCloseMs) < waitMs)
         {
-         g_status = StringFormat("Cho %.1fs roi dat cap lenh cho", (double)(waitMs - Elapsed(g_lastCloseMs)) / 1000.0);
+         g_status = StringFormat("Cho %d giay sau khi dong lenh roi dat cap lenh cho", InpFlatWaitSec);
          return;
         }
       g_straddleMs = NowMs();
-      PlaceStraddle(tk, true, true);
-      g_status = "Dat cap lenh cho";
+      if(PlaceStraddle(tk, true, true))
+        {
+         ClearBlocked();
+         g_status = "Da dat cap Buy Stop / Sell Stop, cho gia cham";
+        }
       return;
      }
 
@@ -1355,7 +1545,8 @@ void ProcessCore()
    if((buyT == 0 || sellT == 0) && Elapsed(g_straddleMs) < 5000)
       PlaceStraddle(tk, buyT == 0, sellT == 0);
    FollowPendings(tk, buyT, buyP, sellT, sellP);
-   g_status = "Cho gia cham lenh cho";
+   ClearBlocked();
+   g_status = "Cho gia cham lenh cho (Buy Stop / Sell Stop dang cho)";
   }
 
 void Process()
@@ -1502,7 +1693,13 @@ int OnInit()
 
    SetupExpiration();
    CheckNewDay();
-   g_cN = 0;
+   g_cN        = 0;
+   g_blockCode = BLK_NONE;
+   g_lastErr   = "";
+   g_failCode  = 0;
+   g_failCount = 0;
+   g_alN       = 0;
+   g_status    = "Dang kiem tra dieu kien vao lenh...";
 
    ENUM_ACCOUNT_MARGIN_MODE mm = (ENUM_ACCOUNT_MARGIN_MODE)AccountInfoInteger(ACCOUNT_MARGIN_MODE);
    long spreadPts = SymbolInfoInteger(g_sym, SYMBOL_SPREAD);
@@ -1522,6 +1719,12 @@ int OnInit()
                (int)SymbolInfoInteger(g_sym, SYMBOL_TRADE_STOPS_LEVEL),
                (int)SymbolInfoInteger(g_sym, SYMBOL_TRADE_FREEZE_LEVEL),
                (int)spreadPts, (double)spreadPts * g_point / g_pip, InpMaxSpreadPips);
+
+   string up = g_sym;
+   StringToUpper(up);
+   if(StringFind(up, "XAU") < 0 && StringFind(up, "GOLD") < 0)
+      Notify("NOTGOLD", "Luu y: thong so EA chinh cho VANG (XAUUSD) nhung dang chay tren " + g_sym +
+             " -> lenh cho cach gia " + DoubleToString(EntryDist(), g_digits) + ". Hay gan EA vao bieu do vang.");
 
    EventSetMillisecondTimer(100);
    UpdatePanel(true);
