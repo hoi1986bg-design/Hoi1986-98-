@@ -1,130 +1,176 @@
-# Momentum Stop Scalper – EA MT5 (MQL5)
+# Swing Breakout BTC – EA MT5 (MQL5)
 
-EA được dựng lại từ video quay màn hình MT5 trên điện thoại (TikTok @yaser100x, khoảng 47 giây, ngày 12/10/2026, 04:00–04:02 giờ máy chủ).
-Mã nguồn: [`MQL5/Experts/MomentumStopScalper.mq5`](MQL5/Experts/MomentumStopScalper.mq5)
+EA được dựng lại từ 3 video TikTok quay màn hình MT5 trên điện thoại (tài khoản `BTCUSD#`, video "POV: You have the best btc bot" và "automation will never stop").
+Mã nguồn: [`MQL5/Experts/SwingBreakoutBTC.mq5`](MQL5/Experts/SwingBreakoutBTC.mq5)
 
-> Các tham số mặc định chính là thông số đọc được từ video: XAUUSD, 0.01 lot, lệnh chờ cách giá 0.05$, SL 0.30$, trailing 0.30$, tối đa 7 lệnh.
+> Tham số mặc định chính là thông số đọc được từ video: **Buy Stop / Sell Stop đặt đúng tại đỉnh / đáy swing chưa bị phá, SL 500, TP 1000 (giá BTC), rủi ro 5% số dư mỗi lệnh, trailing 68 / 100, hai slot M15 + M30, lệnh chờ hết hạn sau 200 nến.**
+> Phần nào đọc trực tiếp từ video, phần nào là ước lượng: xem mục 2 và mục 8.
+
+EA khác trong repo:
+- **Gold Straddle Scalper (XAUUSD):** EA vàng dựng lại từ video bot vàng "robots will never stop". Cặp Buy Stop / Sell Stop cách giá 1.00, SL 1.00, không TP, chốt lời bằng trailing. Có kèm file chạy [`MQL5/Presets/GoldStraddleScalper_XAUUSD.set`](MQL5/Presets/GoldStraddleScalper_XAUUSD.set). Xem [`docs/GoldStraddleScalper.md`](docs/GoldStraddleScalper.md).
+- **Momentum Stop Scalper (XAUUSD):** xem [`docs/MomentumStopScalper.md`](docs/MomentumStopScalper.md).
+
+> **Chạy XAUUSD mà không thấy TP/SL?** EA BTC này tính SL 500 / TP 1000 theo đơn vị giá BTC. Gắn vào vàng thì SL/TP nằm cách giá 500–1 000 USD, ngoài màn hình. Từ bản này, EA BTC từ chối chạy trên XAUUSD. Với vàng, hãy dùng Gold Straddle Scalper. Giải thích đầy đủ ở mục 1 của [`docs/GoldStraddleScalper.md`](docs/GoldStraddleScalper.md).
 
 ---
 
-## 1. Phân tích video: quan sát được gì, suy ra quy tắc nào
+## 1. Video cho thấy gì
 
-Video được tách thành 129 khung hình (3 khung/giây, bỏ đoạn kết TikTok) để đọc từng con số trên màn hình Trade/History.
+**Video 1** (biểu đồ M15, ngày 21/11/2026), tab Handel:
+- Kontostand (balance) = Equity = Freie Margin = **2 005.64**, không có lệnh đang mở.
+- 10 lệnh chờ, theo thứ tự trong danh sách:
 
-| # | Quan sát trong video (số liệu thật) | Quy tắc suy ra |
+| # | Lệnh | Lot | Giá |
+|---|------|-----|-----|
+| 1 | Buy Stop | 0.20 | 64 952.75 |
+| 2 | Buy Stop | 0.20 | 65 259.25 |
+| 3 | Buy Stop | 0.21 | 64 079.85 |
+| 4 | Buy Stop | 0.21 | 64 079.85 |
+| 5 | Buy Stop | 0.21 | 62 628.55 |
+| 6 | Buy Stop | 0.21 | 62 337.65 |
+| 7 | Buy Stop | 0.20 | 62 337.65 |
+| 8 | Buy Stop | 0.20 | 62 177.75 |
+| 9 | Buy Stop | 0.20 | 59 391.25 |
+| 10 | Sell Stop | 0.20 | 55 174.15 |
+
+- Đường SL/TP trên biểu đồ: Buy Stop 64 952.75 có TP 65 952.75 và SL 64 452.75; Sell Stop 55 174.15 có SL 55 674.15 và TP 54 174.15.
+- Lịch sử "Letzter Monat": Profit 862.00, Swap 0, Kommission 0. Đọc được 137 lệnh đã đóng, từ 23/10 đến 20/11/2026.
+
+**Video 2 và 3** (cùng một bản quay, biểu đồ M30, ngày 8/12/2026):
+- Lot 0.02. Lệnh chờ: Sell Stop 42 536.25, 43 383.45, 45 555.65 ×2, 46 057.00 ×2, 46 193.85; Buy Stop 48 756.00 ×2, 48 268.95, 48 160.75 ×2.
+- SL 500 / TP 1000 vẫn như cũ.
+- Ngày 29/11 chủ tài khoản chuyển tiền ra. Sau đó lot giảm từ 0.21–0.23 xuống 0.03, rồi 0.02, phù hợp với việc lot tính theo số dư.
+
+## 2. Quy tắc suy ra từ số liệu
+
+| Quy tắc | Bằng chứng trong video | Độ chắc chắn |
 |---|---|---|
-| 1 | Mã **XAUUSD.ecn**, khung **M1**, mọi lệnh đều **0.01 lot** | Lot cố định 0.01 |
-| 2 | Lệnh Buy hiện giá Bid, lệnh Sell hiện giá Ask, chênh nhau **0.09** (ví dụ 4212.85 / 4212.94) | Spread ≈ 0.09 (tài khoản ECN) |
-| 3 | Luôn có **1 Buy Stop và 1 Sell Stop cách nhau đúng 0.19**: 4215.18/4214.99, 4212.17/4211.98, 4212.98/4212.79, 4211.39/4211.20… Ví dụ Bid 4215.04, Ask 4215.13 thì Buy Stop = **Ask + 0.05**, Sell Stop = **Bid − 0.05** | Đặt cặp lệnh chờ ±0.05 quanh giá (0.09 spread + 2×0.05 = 0.19) |
-| 4 | Giá chạy lên thì liên tục khớp thêm Buy: 4212.56 → 4213.18 → 4213.27 → 4213.59 → 4213.71 | Lệnh chờ khớp xong là đặt ngay lệnh mới cùng chiều, nên giá càng chạy càng nhồi thêm lệnh |
-| 5 | Mọi lệnh thua đều lỗ **đúng −0.30**: Buy 4211.90→4211.60, Buy 4215.22→4214.92, Sell 4212.47→4212.77… | **Stop Loss = 0.30$** (30 pip vàng) |
-| 6 | 7 lệnh Buy (4210.24…4212.19) đóng **cùng lúc, cùng giá**. Đỉnh Bid là 4212.74; số dư tăng 164.80 → 171.98 tương ứng giá đóng **4212.44 = 4212.74 − 0.30** | **Trailing Stop = 0.30$**, SL chung của các lệnh cùng chiều |
-| 7 | 7 lệnh Buy khác đóng ở **4214.98** (lịch sử 04:01:46) sau khi giá lên 4215.28, tức là **4215.28 − 0.30** | Xác nhận trailing 0.30 |
-| 8 | Lịch sử không có lệnh nào lỗ nhỏ kiểu −0.10 hay −0.20. Các lệnh thắng nhỏ nhất chỉ +0.07, +0.08, +0.11, +0.16 | Trailing **chỉ bắt đầu khi lãi > 0.30** (kiểu trailing cổ điển); trước đó SL giữ nguyên −0.30 |
-| 9 | Khi đủ **7 lệnh** thì mục *Orders* trống, không còn lệnh chờ (t≈19s, 21.7–22.3s, 27–29s) | **Tối đa 7 lệnh mở**; đủ 7 thì không đặt lệnh chờ mới |
-| 10 | Giá đi ngược thì Buy Stop bị kéo xuống theo (ví dụ khớp Buy 4211.56 xong, Buy Stop mới nằm ở 4211.47). Sell Stop 4210.83 được dời lên 4211.20 khi giá tăng 0.42 | Lệnh chờ bị bỏ xa thì được kéo theo giá (EA dùng ngưỡng 25 pip) |
-| 11 | Mỗi lệnh mới khớp làm số dư giảm **0.07** (159.76 → 159.62 khi khớp 2 Buy) | Commission **0.07$/0.01 lot**, khoảng $7/lot, trừ ngay lúc vào lệnh |
-| 12 | Tab History: **Deposit 154.00, Profit 319.43, Commission −292.74, Balance 180.69** | Khoảng **4.180 lệnh** (292.74 / 0.07). Lãi gộp ≈ 0.076$/lệnh, phí 0.07$/lệnh, **phí ăn gần hết lợi nhuận** |
-| 13 | Từ 04:01:06 đến 04:01:49, commission tăng 6.51, tức **khoảng 93 lệnh trong 43 giây** | Giao dịch tần suất rất cao, khoảng 2 lệnh/giây |
-| 14 | Biểu đồ M1 có một đường trung bình động màu trắng, nhưng EA vẫn mở cả Buy lẫn Sell bất kể giá nằm trên hay dưới đường đó | Đường MA **không** dùng làm bộ lọc |
-| 15 | Trong 2 phút quay, vàng đang **bứt phá mạnh** (từ khoảng 4186 lên khoảng 4215) và số dư tăng 160.55 → 201.81 | Video chỉ quay đúng giai đoạn thuận lợi nhất cho chiến lược |
+| **Vào lệnh:** Buy Stop đúng tại giá đỉnh swing, Sell Stop đúng tại giá đáy swing. Không cộng khoảng cách. | Các đường lệnh trên biểu đồ nằm đúng tại đỉnh/đáy. Sell Stop 55 174.15 nằm đúng râu nến thấp nhất. Buy Stop nằm tại các đỉnh thấp dần của xu hướng giảm. | Chắc chắn |
+| **Chỉ đỉnh/đáy chưa bị phá** mới có lệnh. Mỗi đỉnh/đáy một lệnh, lệnh cũ giữ lại nên thành "bậc thang". | 9 Buy Stop ở 7 mức giá khác nhau cùng lúc, mức nào cũng nằm trên giá hiện tại và chưa bị giá vượt qua. | Chắc chắn |
+| **SL = 500, TP = 1000** (đơn vị giá BTC) | 64 952.75 → SL 64 452.75 / TP 65 952.75; 55 174.15 → SL 55 674.15 / TP 54 174.15; video 2 cũng vậy. | Chắc chắn |
+| **Lot = 5% balance tại lúc đặt lệnh chờ**, làm tròn đến 0.01 gần nhất (với BTC 1 lot = 1 coin: 0.01 lot cho mỗi 100 USD). | Lot tăng dần 0.11 → 0.21 theo số dư. Lệnh 0.21 khớp ngày 19/11 khi số dư chưa từng vượt khoảng 2 088 (làm tròn xuống sẽ chỉ được 0.20). Cặp lệnh 62 337.65 có lot 0.21 và 0.20: giữa hai lần đặt, số dư rơi từ trên 2 050 xuống dưới 2 050 do lệnh −112.11 lúc 20/11 14:53. Số dư 2 005.64 cho ra 0.20, khớp các lệnh mới nhất. | Chắc chắn |
+| **Hai "slot" độc lập** (mặc định M15 và M30), mỗi slot có magic riêng, nên một mức có thể có 2 lệnh cùng giá. | Nhiều cặp lệnh cùng giá. Trong lịch sử video 1 có 35 nhóm lệnh cùng giá vào, đóng cùng giây. Video 1 dùng biểu đồ M15, video 2 dùng M30. | Cặp lệnh: chắc chắn. Khung M15/M30: suy luận |
+| **Trailing:** khi lãi > T thì SL = giá − D (lệnh Sell đối xứng), dời theo từng tick, chỉ dời khi SL mới tốt hơn. **D − T = 32**, chọn T = 68, D = 100. | Ngày 11/11 10:18:42: 2 lệnh Buy 74 052.30 và 1 lệnh Buy 74 030.50 cùng đóng ở 74 020.45, kết quả −31.85. Ở video 2 có lệnh ra −32.00 và −32.18. Lỗ lớn nhất của một lệnh đã kích hoạt trailing chính là D − T. Phân bố kết quả (trung vị +51.9, q90 +149.6) cho thấy D khoảng 70–100. | D − T: chắc chắn. D = 100: ước lượng |
+| **Không lệnh nào chạm TP 1000.** Lệnh thoát bằng trailing hoặc SL ban đầu. | 137 lệnh: 0 chạm TP, 6 dính SL ban đầu (4.4%), 131 thoát bằng trailing. | Chắc chắn |
+| **Lệnh chờ hết hạn sau khoảng 200 nến** của khung slot (M15 khoảng 50 giờ, M30 khoảng 100 giờ). | Bậc thang ở video 1 chỉ còn các mức khoảng 4 ngày gần nhất. Đỉnh ngày 16/11 (khoảng 65 600, chưa bị phá, hơn 4.5 ngày tuổi) không còn lệnh. Các mức cũ hơn khoảng 2 ngày đều chỉ còn 1 lệnh (lệnh M15 đã hết hạn), còn các cặp lệnh đều ở mức mới. Video 2 cũng vậy: 42 536.25 (khoảng 2.5 ngày tuổi) chỉ còn 1 lệnh. | Ước lượng: với M30 là khoảng 3.5–4.7 ngày; 200 nến M30 = 4.2 ngày |
+| **Định nghĩa swing:** nến i cao nhất (thấp nhất) trong N = 5 nến mỗi bên, quét 200 nến. | Không đo được trực tiếp từ video. Đây là cách tìm swing kinh điển (`findHigh` / `findLow`). | Ước lượng |
 
-### Những điểm video không cho biết chắc chắn (EA để thành tham số)
-- **Ngưỡng kéo lệnh chờ.** Từ khung hình chỉ thấy ngưỡng này nằm khoảng 0.22–0.42, nên mặc định là `PendingStep = 25 pip`.
-- **Tối đa 7 lệnh.** Con số này suy từ quan sát. Video có lúc thấy 7 lệnh + 1 lệnh chờ, nên EA gốc dường như chỉ ngừng đặt lệnh mới chứ không xoá lệnh đang chờ. EA này làm giống vậy và có thêm tuỳ chọn `DeletePendingAtMax`.
-- **Bộ lọc giờ, tin tức, spread** của bot gốc không thấy được. Trong EA chúng đều là tuỳ chọn.
-
----
-
-## 2. Logic của EA
+## 3. Cách EA hoạt động
 
 ```
-Mỗi tick (và ngay khi có lệnh khớp):
- ├─ 1. Quản lý lệnh đang mở
- │     ├─ SL = giá khớp ± 30 pip (chỉnh lại theo giá khớp thật nếu bị trượt giá)
- │     └─ Lãi > 30 pip  →  SL bám theo giá, cách 30 pip (bước 1 pip)
- ├─ 2. Kiểm tra bảo vệ ngày (nếu bật): lỗ/lãi ngày chạm ngưỡng → đóng hết, nghỉ đến ngày mới
- ├─ 3. Bộ lọc: spread ≤ MaxSpread, khung giờ (nếu bật)
- │     └─ không đạt → xoá lệnh chờ, chờ tiếp
- └─ 4. Nếu số lệnh mở < 7:
-       ├─ Chưa có Buy Stop  → đặt Buy Stop  tại Ask + 5 pip (SL −30)
-       ├─ Chưa có Sell Stop → đặt Sell Stop tại Bid − 5 pip (SL +30)
-       └─ Lệnh chờ bị giá bỏ xa thêm ≥ 25 pip → kéo về sát giá
+Mỗi tick
+  └─ Trailing mọi lệnh đang mở của EA: lãi > 68 → SL = giá − 100 (Sell: giá + 100)
+
+Mỗi khi slot có nến mới (slot 1: M15, slot 2: M30)
+  1. Quét 200 nến gần nhất, tìm mọi đỉnh / đáy swing CHƯA BỊ PHÁ:
+       đỉnh = nến cao nhất trong 5 nến mỗi bên VÀ cao hơn mọi nến sau nó (kể cả nến đang chạy)
+       đáy  = đối xứng
+  2. Xóa lệnh chờ đã quá hạn (khi sàn không tự cho hết hạn)
+  3. Với từng swing, từ mới nhất đến cũ nhất: nếu slot chưa có lệnh cho swing đó thì đặt
+       Buy Stop tại giá đỉnh / Sell Stop tại giá đáy
+       SL = giá ∓ 500, TP = giá ± 1000
+       Lot = 5% balance ÷ số tiền mất khi chạm SL (tính bằng OrderCalcProfit)
+       Hết hạn = 200 nến sau khi swing được xác nhận
 ```
 
-Lệnh Buy Stop vừa khớp sẽ được đặt lại ngay. Nếu giá tiếp tục đi lên thì lệnh mới lại khớp, nên EA **nhồi lệnh theo đà** (tối đa 7). Khi giá quay đầu, trailing 30 pip đóng cả cụm cùng một giá, còn Sell Stop đón chiều ngược lại.
+Một số chi tiết:
+- **Mỗi swing chỉ đặt một lệnh cho mỗi slot.** Lệnh đã khớp, đã hết hạn hoặc bị bạn xóa tay thì EA không đặt lại. EA kiểm tra cả lịch sử lệnh, nên khởi động lại EA hay terminal không làm trùng lệnh.
+- Chỉ đặt lại khi sàn từ chối lệnh, hoặc sàn ép hết hạn sớm (sàn chỉ cho kiểu hết hạn trong ngày). Khi đó EA đặt lại đến đúng hạn 200 nến.
+- Các lệnh cùng chiều nhận cùng một mức SL trailing, nên đóng cùng giá, đúng như lịch sử trong video.
+- Bảng thông tin trên chart hiện: balance, spread, lot sẽ đặt, số đỉnh/đáy đang theo dõi, số lệnh chờ / lệnh mở của từng slot, trạng thái giao dịch.
 
----
+## 4. Tham số
 
-## 3. Tham số (mặc định = video)
+| Nhóm | Tham số | Mặc định | Ý nghĩa |
+|---|---|---|---|
+| Slot 1 | `InpSlot1Enabled` / `InpSlot1TF` / `InpSlot1BarsN` | true / M15 / 5 | Bật slot, khung thời gian, số nến mỗi bên để xác nhận swing |
+| Slot 2 | `InpSlot2Enabled` / `InpSlot2TF` / `InpSlot2BarsN` | true / M30 / 5 | Như slot 1 |
+| Quét | `InpLookbackBars` | 200 | Số nến quét mỗi slot |
+| | `InpAllUnbroken` | true | true: mọi đỉnh/đáy chưa phá (bậc thang như video); false: chỉ đỉnh/đáy gần nhất |
+| | `InpTradeBuy` / `InpTradeSell` | true / true | Cho phép từng chiều |
+| Lệnh | `InpDistUnit` | Đơn vị giá | Đơn vị của SL/TP/trailing/offset: đơn vị giá, point hoặc % giá |
+| | `InpStopLoss` / `InpTakeProfit` | 500 / 1000 | SL, TP (0 = không đặt) |
+| | `InpEntryOffset` | 0 | Cộng thêm vào giá swing (0 = đúng giá swing như video) |
+| | `InpMinDistance` | 0 | Bỏ qua mức quá sát giá (0 = chỉ theo stops level của sàn) |
+| Trailing | `InpUseTrailing` / `InpTrailTrigger` / `InpTrailDistance` / `InpTrailStep` | true / 68 / 100 / 0 | Bật trailing; lãi > 68 thì SL cách giá 100; bước dời tối thiểu (0 = mỗi tick) |
+| Hết hạn | `InpExpirationBars` | 200 | Lệnh chờ hết hạn sau X nến của khung slot (0 = không hết hạn) |
+| Khối lượng | `InpLotMode` | Rủi ro % | Rủi ro % / Lot cố định / X lot cho mỗi Y số dư |
+| | `InpRiskPercent` / `InpRiskBase` / `InpLotRounding` | 5 / Balance / Gần nhất | Như video |
+| | `InpFixedLot`, `InpLotPerStep`, `InpBalanceStep` | 0.01, 0.01, 100 | Cho hai chế độ còn lại |
+| | `InpMinLotIfSmall` | true | Lot tính ra nhỏ hơn lot tối thiểu thì dùng lot tối thiểu (rủi ro thực có thể > 5%) |
+| | `InpMaxLot` / `InpFitToMargin` | 0 / true | Lot tối đa (0 = theo sàn); tự giảm lot khi thiếu ký quỹ |
+| Chung | `InpMagic` | 2611200 | Slot 1 dùng magic +1, slot 2 dùng +2 |
+| | `InpComment` | SwingBO | Ghi chú lệnh (thêm tên khung, ví dụ "SwingBO M15") |
+| | `InpMaxPendingPerSide` | 0 | Tối đa lệnh chờ mỗi chiều mỗi slot (0 = không giới hạn) |
+| | `InpAllowNetting` | false | Cho chạy trên tài khoản netting (không khuyến nghị) |
+| | `InpShowPanel` | true | Bảng thông tin trên chart |
 
-Đơn vị **pip** trong EA được quy đổi như sau: nếu symbol có 3 hoặc 5 chữ số thập phân thì 1 pip = 10 point, còn lại 1 pip = 1 point.
-Với **vàng XAUUSD**, dù sàn báo giá 2 hay 3 số lẻ, **1 pip = 0.01$**, nên các con số trong video được giữ đúng.
+## 5. Chạy mọi sàn, mọi loại tài khoản (USD, Cent, ECN)
 
-| Tham số | Mặc định | Ý nghĩa |
-|---|---|---|
-| `InpEntryDistancePips` | 5 | Khoảng cách lệnh chờ so với Ask/Bid (0.05$) |
-| `InpPendingStepPips` | 25 | Kéo lệnh chờ theo giá khi bị bỏ xa thêm 25 pip (0 = tắt) |
-| `InpMaxPositions` | 7 | Tổng số lệnh mở tối đa (Buy + Sell) |
-| `InpDeletePendingAtMax` | false | Có xoá lệnh chờ khi đã đủ số lệnh tối đa hay không |
-| `InpLotMode` / `InpLots` | Cố định / 0.01 | Hoặc tự động: `InpLots` cho mỗi `InpBalancePerStep` số dư |
-| `InpStopLossPips` | 30 | SL 0.30$ |
-| `InpTakeProfitPips` | 0 | Không đặt TP (video không dùng TP) |
-| `InpTrailingStopPips` | 30 | Trailing 0.30$ |
-| `InpTrailingStartPips` | 30 | Trailing chạy khi lãi > 0.30$ |
-| `InpTrailingStepPips` | 1 | Bước dời SL tối thiểu |
-| `InpAlignSLToFill` | true | Đặt lại SL theo giá khớp thật (bù trượt giá) |
-| `InpMaxSpreadPips` | 15 | Spread > 0.15$ thì tạm dừng đặt lệnh (video: 0.09) |
-| `InpUseTimeFilter` | false | Lọc giờ theo giờ máy chủ |
-| `InpMaxDailyLossPct` / `InpDailyTargetPct` | 0 / 0 | Bảo vệ ngày (0 = tắt) |
-| `InpMagic` | 20261012 | Magic number, dùng để tách lệnh khi chạy nhiều chart |
+- **Tên symbol:** EA chạy trên symbol của chart, nên mọi hậu tố đều được (`BTCUSD`, `BTCUSD#`, `BTCUSDm`, `BTCUSD.r`, `BTCUSDc`…).
+- **Số lẻ, tick size:** mọi giá được làm tròn theo tick size của sàn. SL trailing của lệnh Buy làm tròn xuống, của lệnh Sell làm tròn lên.
+- **Tài khoản Cent (USC):** lot tính bằng `OrderCalcProfit` theo tiền tệ tài khoản, nên rủi ro vẫn đúng 5%. Trong mô phỏng (mục 7), tài khoản 114 364 USC cho đúng lot như tài khoản 1 143.64 USD.
+- **Contract size khác nhau:** rủi ro luôn đúng 5% vì tính theo số tiền mất thật khi chạm SL. Chỉ con số lot khác video nếu 1 lot ở sàn bạn không phải 1 BTC.
+- **ECN / Raw:**
+  - Kiểu khớp lệnh: EA tự thử FOK → IOC → RETURN theo những kiểu sàn khai báo, và nhớ kiểu dùng được.
+  - Tôn trọng stops level và freeze level, cả khi đặt lệnh lẫn khi dời trailing.
+  - Commission không được tính vào 5%, nên lỗ thực khi chạm SL = 5% + commission.
+- **Kiểu hết hạn lệnh:** EA ưu tiên SPECIFIED, rồi SPECIFIED_DAY, rồi GTC (EA tự xóa lệnh đúng hạn), cuối cùng DAY (EA đặt lại mỗi ngày cho tới hạn).
+- **Giới hạn của sàn:**
+  - Lot min/max/step.
+  - Tổng khối lượng một chiều (`SYMBOL_VOLUME_LIMIT`).
+  - Số lệnh chờ tối đa của tài khoản (`ACCOUNT_LIMIT_ORDERS`).
+  - Thiếu ký quỹ thì tự giảm lot, nếu vẫn không đủ thì bỏ qua lệnh.
+- **Chế độ tài khoản:** cần tài khoản **Hedging** (nhiều lệnh Buy/Sell độc lập). Tài khoản Netting thì EA từ chối chạy, trừ khi bật `InpAllowNetting`.
+- **Symbol khác BTC:** SL 500 tính theo đơn vị giá chỉ hợp với BTC. Nếu SL ≥ 5% giá của symbol (XAUUSD, EURUSD…), EA báo lỗi và không chạy. Với vàng, dùng Gold Straddle Scalper. Muốn chạy symbol khác, đổi `InpDistUnit` sang % (500 / 60 000 ≈ 0.83%) hoặc Point.
 
----
+## 6. Cài đặt và biên dịch ra .ex5
 
-## 4. Cài đặt và biên dịch ra file `.ex5`
+1. Trong MT5: **File → Open Data Folder**, chép `SwingBreakoutBTC.mq5` vào `MQL5/Experts/`.
+2. Mở MetaEditor (F4), mở file và bấm **Compile (F7)**. File `SwingBreakoutBTC.ex5` sẽ nằm cùng thư mục.
+3. Trong MT5, mở chart BTCUSD (khung nào cũng được, vì mỗi slot dùng khung riêng) và kéo EA vào chart.
+4. Tab Common: tick **Allow Algo Trading**. Trên thanh công cụ: bật nút **Algo Trading**.
+5. Chỉ gắn **một** EA cho mỗi symbol, vì cả hai slot đã nằm trong một EA. Nếu muốn chạy thêm một bản khác trên cùng symbol, đổi `InpMagic`.
+6. Trailing do EA thực hiện, nên terminal phải chạy liên tục (nên dùng VPS). SL và TP nằm trên máy chủ sàn.
 
-1. MT5 → **File → Open Data Folder** → chép `MomentumStopScalper.mq5` vào `MQL5/Experts/`.
-2. Mở **MetaEditor** (F4), mở file, nhấn **F7 (Compile)**. File `MomentumStopScalper.ex5` sẽ được tạo cùng thư mục.
-3. Trong MT5: Navigator → Expert Advisors → kéo EA vào chart **XAUUSD** (hậu tố nào cũng được: `.ecn`, `m`, `.pro`…). Khung thời gian không quan trọng vì EA chạy theo tick.
-4. Bật **Algo Trading** và tick **Allow Algo Trading** trong tab Common.
-5. Nên chạy trên **VPS gần máy chủ sàn** (ping thấp). Chiến lược này sống nhờ tốc độ khớp lệnh.
+**Backtest:** dùng Strategy Tester với "Every tick based on real ticks", symbol BTC của sàn bạn, nạp tiền khoảng 1 000 USD. Trailing dời theo từng tick, nên chế độ "1 minute OHLC" sẽ cho kết quả sai.
 
----
+## 7. Kiểm chứng đã làm
 
-## 5. "Chạy mọi sàn": EA tự thích ứng những gì
+Trong môi trường viết mã **không có MetaEditor**, nên file chưa được biên dịch bằng trình biên dịch MQL5 thật. Bước bạn cần làm là bấm F7 (mục 6). Nếu có lỗi, gửi lại thông báo lỗi để sửa.
 
-- **Không khoá** tài khoản, sàn, hay ngày hết hạn.
-- Báo giá **2/3/4/5 số lẻ** và **hậu tố symbol** bất kỳ (EA dùng symbol của chart).
-- **Kiểu khớp lệnh** FOK/IOC/RETURN: EA tự thử và ghi nhớ kiểu sàn chấp nhận.
-- **Kiểu hết hạn lệnh chờ** GTC/DAY/SPECIFIED theo quy định từng sàn.
-- **Stops Level / Freeze Level**: tự nới khoảng cách. Nếu sàn liên tục từ chối vì giá quá gần, EA tự cộng thêm khoảng cách và ghi log.
-- **Lot min/max/step** của từng sàn; kiểm tra ký quỹ trước khi đặt lệnh.
-- Lỗi phía sàn (đóng cửa thị trường, quá nhiều request, mất kết nối…) được xử lý bằng cách **tạm nghỉ hợp lý**, không gửi lệnh dồn dập lên máy chủ.
-- Mã chỉ cho phép đánh một chiều (Long only / Short only) thì EA chỉ đặt chiều được phép.
-- Bảng thông tin trên chart hiển thị spread, số lệnh, lãi/lỗ thả nổi, và **lãi gộp / phí / lãi ròng trong ngày**.
+Thay vào đó, mã đã được kiểm tra như sau:
+- Dịch tự động sang C++, chạy với một lớp giả lập API MQL5 và một mô phỏng thị trường BTC (giá ngẫu nhiên, bước 5 giây, spread 15).
+- Lớp giả lập kiểm tra như máy chủ sàn: kiểu khớp lệnh, kiểu hết hạn, lot step, lưới giá theo tick, phía của SL/TP, stops/freeze level, giới hạn số lệnh.
+- Biên dịch `g++ -Wall -Wextra`: 0 lỗi. Cảnh báo duy nhất là tham số `reason` của `OnDeinit` không được dùng (đây là chữ ký bắt buộc của MQL5). Thêm một kiểm tra rằng EA không bao giờ gán giá trị vào input.
 
-**Giới hạn bắt buộc:** cần **tài khoản HEDGING**, vì chiến lược giữ Buy và Sell cùng lúc. Trên tài khoản Netting, EA báo lỗi và không chạy. Hầu hết sàn forex MT5 đều cho mở tài khoản Hedging.
+| Kịch bản (30 ngày mô phỏng) | Kết quả |
+|---|---|
+| Mặc định (USD, sàn có FOK/IOC, GTC/SPECIFIED) | 498 lệnh, 0 lệnh bị từ chối; lệnh chờ trung bình 13.9, tối đa 26 (video: 10–12); không lệnh nào sống quá 200 nến |
+| Tài khoản Cent (USC, số dư ×100) | Lot và giao dịch giống hệt tài khoản USD |
+| Sàn từ chối FOK, lot step 0.001, chỉ có SPECIFIED + DAY | Đúng 1 lần bị từ chối kiểu khớp, EA tự chuyển sang kiểu khác |
+| Chỉ IOC / chỉ RETURN | 0 lệnh bị từ chối |
+| Stops level 200 USD, freeze level 10 USD | 0 lệnh bị từ chối |
+| Tối đa 8 lệnh chờ, tối đa 1 lot một chiều | Không vượt giới hạn, 0 lệnh bị từ chối |
+| Sàn chỉ GTC / chỉ SPECIFIED_DAY / chỉ DAY | EA tự xóa đúng hạn / xóa trước cuối ngày / đặt lại mỗi ngày cho tới hạn |
+| Tick size 0.05 | 0 lệnh bị từ chối |
+| Khởi động lại EA giữa chừng | Không đặt trùng lệnh nào |
+| Tài khoản Netting / symbol EURUSD / symbol XAUUSD (giá 3 700) | EA từ chối chạy và báo lý do (đúng thiết kế) |
+| 5 seed khác nhau × 60 ngày | 0 lệnh bị từ chối, 0 lệnh trùng, 0 sai lệch lot hay SL/TP |
 
-### Dùng cho cặp khác (EURUSD, GBPUSD…)
-Bộ mặc định được hiệu chỉnh cho **vàng**. Nếu muốn giữ đúng **tỉ lệ so với spread và phí** như trong video, điểm khởi đầu để *kiểm thử* cho các cặp forex chính trên tài khoản ECN là:
-`Entry 0.5 · SL 3 · Trailing 3 · TrailingStart 3 · PendingStep 2.5 · MaxSpread 1.0` (đơn vị pip forex).
-Bộ số này chỉ để bắt đầu thử nghiệm, chưa được kiểm chứng. Bắt buộc tối ưu bằng Strategy Tester với dữ liệu tick thật của chính sàn bạn dùng.
+Mọi kịch bản đều kiểm tra: lot = round(balance × 5% / 500, 0.01); SL/TP cách giá vào đúng 500/1000; không có hai lệnh chờ cùng slot, cùng giá. **Lãi/lỗ trong mô phỏng không có ý nghĩa** vì giá là ngẫu nhiên, không phải dữ liệu BTC thật.
 
----
+## 8. Phần chưa xác minh được
 
-## 6. Kiểm thử trước khi chạy tiền thật
+- Từ video chỉ đo được **D − T = 32**. Cặp T = 68 / D = 100 là ước lượng từ phân bố kết quả.
+- **N = 5**, quét **200 nến**, khung **M15 + M30**, hết hạn **200 nến** đều là ước lượng khớp với video, không đọc được trực tiếp.
+- Tổng lãi của 137 lệnh đọc được là 879.30, video ghi 862.00. Lệch 17.30, có lẽ do đọc sai hoặc thiếu một dòng. Không ảnh hưởng đến quy tắc.
+- Kết quả thật sẽ khác video vì spread, trượt giá và giờ máy chủ của từng sàn.
+- Nếu có dữ liệu nến BTC M15/M30 của sàn trong khoảng 23/10–8/12/2026, có thể khớp chính xác N, T, D và thời hạn lệnh.
 
-- Strategy Tester → Modelling: **"Every tick based on real ticks"**. Các chế độ khác cho kết quả sai hoàn toàn với scalper kiểu này.
-- Đặt đúng **commission** của sàn. Chính video cho thấy phí chiếm khoảng 92% lãi gộp.
-- Chạy **demo ít nhất 1–2 tuần** trên đúng sàn và đúng loại tài khoản định dùng.
+## 9. Cảnh báo rủi ro
 
----
-
-## 7. ⚠️ Cảnh báo rủi ro (rút ra từ chính số liệu trong video)
-
-1. **Lợi thế mỗi lệnh cực mỏng.** Lãi gộp khoảng 0.076$ mỗi lệnh, phí 0.07$ mỗi lệnh, tức lãi ròng chỉ khoảng **0.006$/lệnh** sau khoảng 4.180 lệnh. Spread cao hơn 0.01–0.02$ hoặc phí cao hơn một chút là **lỗ ròng**.
-2. Kết quả phụ thuộc rất lớn vào **loại tài khoản**. Video dùng tài khoản ECN spread khoảng 0.09$. Tài khoản Standard có spread vàng 0.20–0.35$ gần như chắc chắn thua.
-3. Video chỉ quay **2 phút đẹp nhất**, lúc giá đang bứt phá mạnh. Khi thị trường đi ngang và giật qua lại, cặp Buy Stop/Sell Stop bị khớp cả hai rồi dính SL liên tục.
-4. Tần suất khoảng 2 lệnh/giây và sửa SL liên tục. Một số sàn **cấm hoặc hạn chế "hyperactive trading"/scalping siêu ngắn**, có thể khoá tài khoản hoặc huỷ lợi nhuận. Hãy đọc điều khoản sàn.
-5. Trượt giá, độ trễ và tick giả khác nhau giữa các sàn. **Cùng một EA có thể lãi ở sàn A và lỗ ở sàn B.**
-6. EA **không đảm bảo lợi nhuận**. Chỉ dùng số vốn bạn chấp nhận mất.
+- Mỗi lệnh rủi ro **5% số dư**. Hai slot đặt cùng mức thì thành 10%. Khi giá chạy mạnh, nhiều bậc của bậc thang khớp liên tiếp. Trong mô phỏng có lúc 6–7 lệnh cùng chiều mở cùng lúc: nếu tất cả chạm SL ban đầu thì mất 30–35% số dư. Tổng lệnh chờ + lệnh mở cùng chiều có lúc lên 17–23 lệnh.
+- Lịch sử trong video không phải toàn thắng. Ví dụ ngày 20/11 có lệnh −112.11 (dính SL, trượt giá 34). Ở video 2, kỳ được tổng kết có Profit +2 547.27 nhưng tiền rút ra là −2 728.15, và lot sau đó chỉ còn 0.02.
+- BTC có thể giật mạnh hoặc nhảy giá cuối tuần, và có phí qua đêm (swap) với lệnh giữ lâu.
+- Hãy chạy **tài khoản demo** trước, rồi mới dùng tiền thật với mức rủi ro bạn chấp nhận được (có thể giảm `InpRiskPercent`).
