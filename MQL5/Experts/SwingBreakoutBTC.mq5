@@ -866,6 +866,8 @@ void ManageTrailing()
             continue;
          if(freezeLvl > 0.0 && tp > 0.0 && tp - tick.bid <= freezeLvl)
             continue;
+         if(minGap > 0.0 && tp > 0.0 && tp - tick.bid < minGap)
+            continue;                    // TP da sat gia hon stops level: san se tu choi lenh doi SL
          ModifySL(ticket, magic, nsl, tp);
         }
       else
@@ -883,6 +885,8 @@ void ManageTrailing()
                continue;
             if(freezeLvl > 0.0 && tp > 0.0 && tick.ask - tp <= freezeLvl)
                continue;
+            if(minGap > 0.0 && tp > 0.0 && tick.ask - tp < minGap)
+               continue;                 // TP da sat gia hon stops level: san se tu choi lenh doi SL
             ModifySL(ticket, magic, nsl, tp);
            }
      }
@@ -1197,12 +1201,15 @@ int OnInit()
       return INIT_FAILED;
      }
 
-   //--- don vi gia: SL 500 chi hop ly voi symbol gia lon (BTC). Symbol gia nho -> doi don vi.
+   //--- don vi gia: SL 500 chi hop ly voi symbol gia lon (BTC: 500 / 60 000 ~ 0.8%).
+   //    Gan nham vao XAUUSD (gia ~3 700) thi SL/TP nam cach gia 500/1000 USD, ngoai man hinh,
+   //    trong nhu "khong co SL/TP" va rui ro sai hoan toan -> tu choi chay.
    double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
-   if(InpDistUnit == DIST_PRICE && bid > 0.0 && InpStopLoss > 0.0 && InpStopLoss >= bid * 0.5)
+   if(InpDistUnit == DIST_PRICE && bid > 0.0 && InpStopLoss > 0.0 && InpStopLoss >= bid * 0.05)
      {
-      Alert(EA_NAME, ": SL ", DoubleToString(InpStopLoss, 2), " (don vi gia) qua lon so voi gia ",
-            DoubleToString(bid, g_digits), " cua ", _Symbol, ". Hay doi InpDistUnit sang Point hoac %, hoac giam SL/TP.");
+      Alert(EA_NAME, ": SL ", DoubleToString(InpStopLoss, 2), " (don vi gia BTC) qua lon so voi gia ",
+            DoubleToString(bid, g_digits), " cua ", _Symbol,
+            ". EA nay danh cho BTC. Vang XAUUSD: dung GoldStraddleScalper. Symbol khac: doi InpDistUnit sang % hoac Point.");
       return INIT_PARAMETERS_INCORRECT;
      }
 
