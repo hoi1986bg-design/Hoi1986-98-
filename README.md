@@ -6,7 +6,11 @@ Mã nguồn: [`MQL5/Experts/SwingBreakoutBTC.mq5`](MQL5/Experts/SwingBreakoutBTC
 > Tham số mặc định chính là thông số đọc được từ video: **Buy Stop / Sell Stop đặt đúng tại đỉnh / đáy swing chưa bị phá, SL 500, TP 1000 (giá BTC), rủi ro 5% số dư mỗi lệnh, trailing 68 / 100, hai slot M15 + M30, lệnh chờ hết hạn sau 200 nến.**
 > Phần nào đọc trực tiếp từ video, phần nào là ước lượng: xem mục 2 và mục 8.
 
-EA khác trong repo: Momentum Stop Scalper (XAUUSD), xem [`docs/MomentumStopScalper.md`](docs/MomentumStopScalper.md).
+EA khác trong repo:
+- **Gold Straddle Scalper (XAUUSD):** EA vàng dựng lại từ video bot vàng "robots will never stop". Cặp Buy Stop / Sell Stop cách giá 1.00, SL 1.00, không TP, chốt lời bằng trailing. Có kèm file chạy [`MQL5/Presets/GoldStraddleScalper_XAUUSD.set`](MQL5/Presets/GoldStraddleScalper_XAUUSD.set). Xem [`docs/GoldStraddleScalper.md`](docs/GoldStraddleScalper.md).
+- **Momentum Stop Scalper (XAUUSD):** xem [`docs/MomentumStopScalper.md`](docs/MomentumStopScalper.md).
+
+> **Chạy XAUUSD mà không thấy TP/SL?** EA BTC này tính SL 500 / TP 1000 theo đơn vị giá BTC. Gắn vào vàng thì SL/TP nằm cách giá 500–1 000 USD, ngoài màn hình. Từ bản này, EA BTC từ chối chạy trên XAUUSD. Với vàng, hãy dùng Gold Straddle Scalper. Giải thích đầy đủ ở mục 1 của [`docs/GoldStraddleScalper.md`](docs/GoldStraddleScalper.md).
 
 ---
 
@@ -118,7 +122,7 @@ Một số chi tiết:
   - Số lệnh chờ tối đa của tài khoản (`ACCOUNT_LIMIT_ORDERS`).
   - Thiếu ký quỹ thì tự giảm lot, nếu vẫn không đủ thì bỏ qua lệnh.
 - **Chế độ tài khoản:** cần tài khoản **Hedging** (nhiều lệnh Buy/Sell độc lập). Tài khoản Netting thì EA từ chối chạy, trừ khi bật `InpAllowNetting`.
-- **Symbol khác BTC:** SL 500 tính theo đơn vị giá chỉ hợp với BTC. Nếu gắn EA vào symbol giá nhỏ (EURUSD…), EA báo lỗi và không chạy. Muốn chạy symbol khác, đổi `InpDistUnit` sang % (500 / 60 000 ≈ 0.83%) hoặc Point.
+- **Symbol khác BTC:** SL 500 tính theo đơn vị giá chỉ hợp với BTC. Nếu SL ≥ 5% giá của symbol (XAUUSD, EURUSD…), EA báo lỗi và không chạy. Với vàng, dùng Gold Straddle Scalper. Muốn chạy symbol khác, đổi `InpDistUnit` sang % (500 / 60 000 ≈ 0.83%) hoặc Point.
 
 ## 6. Cài đặt và biên dịch ra .ex5
 
@@ -151,7 +155,7 @@ Thay vào đó, mã đã được kiểm tra như sau:
 | Sàn chỉ GTC / chỉ SPECIFIED_DAY / chỉ DAY | EA tự xóa đúng hạn / xóa trước cuối ngày / đặt lại mỗi ngày cho tới hạn |
 | Tick size 0.05 | 0 lệnh bị từ chối |
 | Khởi động lại EA giữa chừng | Không đặt trùng lệnh nào |
-| Tài khoản Netting / symbol EURUSD | EA từ chối chạy và báo lý do (đúng thiết kế) |
+| Tài khoản Netting / symbol EURUSD / symbol XAUUSD (giá 3 700) | EA từ chối chạy và báo lý do (đúng thiết kế) |
 | 5 seed khác nhau × 60 ngày | 0 lệnh bị từ chối, 0 lệnh trùng, 0 sai lệch lot hay SL/TP |
 
 Mọi kịch bản đều kiểm tra: lot = round(balance × 5% / 500, 0.01); SL/TP cách giá vào đúng 500/1000; không có hai lệnh chờ cùng slot, cùng giá. **Lãi/lỗ trong mô phỏng không có ý nghĩa** vì giá là ngẫu nhiên, không phải dữ liệu BTC thật.

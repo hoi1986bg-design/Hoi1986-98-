@@ -1,0 +1,39 @@
+; GoldStraddleScalper - preset XAUUSD theo dung video (tai khoan ECN, M15, XAUUSD / XAUUSD+ / XAUUSDm / XAUUSDc ...)
+; Nap: chuot phai EA tren chart -> Properties -> Inputs -> Load -> chon file nay.
+; Cac khoang cach tinh bang DON VI GIA (1.00 = 1 USD/oz), dung duoc cho vang 2 hoac 3 chu so thap phan.
+; Lot tu tinh theo rui ro 0.01% so du (video: 0.07 lot o 79 999 USD, 0.08 lot o 80 005 USD) -> chay USD, Cent, ECN nhu nhau.
+InpDistUnit=0||0||0||1||N
+InpEntryDistance=1.0||0.5||0.1||2.0||N
+InpFollowPrice=true||false||0||true||N
+InpFollowStep=0.05||0.0||0.01||0.2||N
+InpTradeBuy=true||false||0||true||N
+InpTradeSell=true||false||0||true||N
+InpStopLoss=1.0||0.5||0.1||2.0||N
+InpAlignSLToFill=true||false||0||true||N
+InpTakeProfit=0.0||0.0||0.1||2.0||N
+InpUseTrailing=true||false||0||true||N
+InpTrailTrigger=0.2||0.1||0.05||0.5||N
+InpTrailDistance=0.2||0.1||0.05||0.5||N
+InpTrailStep=0.01||0.0||0.01||0.1||N
+InpLotMode=0||0||0||2||N
+InpRiskPercent=0.01||0.01||0.01||0.1||N
+InpRiskBase=0||0||0||2||N
+InpLotRounding=0||0||0||1||N
+InpFixedLot=0.01||0.01||0.01||1.0||N
+InpLotPerStep=0.01||0.01||0.01||0.1||N
+InpBalanceStep=10000.0||1000.0||1000.0||100000.0||N
+InpMinLotIfSmall=true||false||0||true||N
+InpMaxLot=0.0||0.0||0.01||10.0||N
+InpFitToMargin=true||false||0||true||N
+InpMaxSpread=0.6||0.2||0.1||1.0||N
+InpUseTimeFilter=false||false||0||true||N
+InpStartHour=1||0||1||23||N
+InpStartMinute=0||0||1||59||N
+InpEndHour=23||0||1||23||N
+InpEndMinute=0||0||1||59||N
+InpDeletePendingOnFilter=true||false||0||true||N
+InpMagic=2612130||2612130||1||26121300||N
+InpComment=GoldStraddle
+InpMaxSlippage=0.5||0.1||0.1||1.0||N
+InpDeleteOnRemove=true||false||0||true||N
+InpShowPanel=true||false||0||true||N
