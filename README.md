@@ -1,4 +1,15 @@
-# Momentum Stop Scalper – EA MT5 (MQL5)
+# Bộ EA MT5 (MQL5)
+
+| EA | Mô tả | Tài liệu |
+|---|---|---|
+| **XAU SHOT BASKET** – [`MQL5/Experts/XauShotBasket.mq5`](MQL5/Experts/XauShotBasket.mq5) | EA vàng giao dịch theo rổ lệnh: 5 lệnh mỗi tín hiệu, TP 0.6R / 1.0R / 3.2R, hòa vốn sau TP1, trailing sau TP2. 3 chiến lược M5 SNIPER / SHOT / SWING. Có panel, thanh bối cảnh (DXY, phiên Á, NY open, SMT, ADR), bảo vệ tài khoản, chế độ Prop Firm. Preset cho ECN / Standard / Cent / Prop Firm nằm trong [`MQL5/Presets/`](MQL5/Presets/) | [`docs/XauShotBasket.md`](docs/XauShotBasket.md) |
+| **Momentum Stop Scalper** – [`MQL5/Experts/MomentumStopScalper.mq5`](MQL5/Experts/MomentumStopScalper.mq5) | Scalper vàng M1: cặp Buy Stop / Sell Stop ±0.05$, SL 0.30$, trailing 0.30$, tối đa 7 lệnh | Phần dưới đây |
+
+**Biên dịch ra `.ex5`:** chép file `.mq5` vào `MQL5\Experts\`, mở bằng MetaEditor rồi nhấn **F7**.
+
+---
+
+## Momentum Stop Scalper – EA MT5 (MQL5)
 
 EA được dựng lại từ video quay màn hình MT5 trên điện thoại (TikTok @yaser100x, khoảng 47 giây, ngày 12/10/2026, 04:00–04:02 giờ máy chủ).
 Mã nguồn: [`MQL5/Experts/MomentumStopScalper.mq5`](MQL5/Experts/MomentumStopScalper.mq5)
@@ -7,7 +18,7 @@ Mã nguồn: [`MQL5/Experts/MomentumStopScalper.mq5`](MQL5/Experts/MomentumStopS
 
 ---
 
-## 1. Phân tích video: quan sát được gì, suy ra quy tắc nào
+### 1. Phân tích video: quan sát được gì, suy ra quy tắc nào
 
 Video được tách thành 129 khung hình (3 khung/giây, bỏ đoạn kết TikTok) để đọc từng con số trên màn hình Trade/History.
 
@@ -29,14 +40,14 @@ Video được tách thành 129 khung hình (3 khung/giây, bỏ đoạn kết T
 | 14 | Biểu đồ M1 có một đường trung bình động màu trắng, nhưng EA vẫn mở cả Buy lẫn Sell bất kể giá nằm trên hay dưới đường đó | Đường MA **không** dùng làm bộ lọc |
 | 15 | Trong 2 phút quay, vàng đang **bứt phá mạnh** (từ khoảng 4186 lên khoảng 4215) và số dư tăng 160.55 → 201.81 | Video chỉ quay đúng giai đoạn thuận lợi nhất cho chiến lược |
 
-### Những điểm video không cho biết chắc chắn (EA để thành tham số)
+#### Những điểm video không cho biết chắc chắn (EA để thành tham số)
 - **Ngưỡng kéo lệnh chờ.** Từ khung hình chỉ thấy ngưỡng này nằm khoảng 0.22–0.42, nên mặc định là `PendingStep = 25 pip`.
 - **Tối đa 7 lệnh.** Con số này suy từ quan sát. Video có lúc thấy 7 lệnh + 1 lệnh chờ, nên EA gốc dường như chỉ ngừng đặt lệnh mới chứ không xoá lệnh đang chờ. EA này làm giống vậy và có thêm tuỳ chọn `DeletePendingAtMax`.
 - **Bộ lọc giờ, tin tức, spread** của bot gốc không thấy được. Trong EA chúng đều là tuỳ chọn.
 
 ---
 
-## 2. Logic của EA
+### 2. Logic của EA
 
 ```
 Mỗi tick (và ngay khi có lệnh khớp):
@@ -56,7 +67,7 @@ Lệnh Buy Stop vừa khớp sẽ được đặt lại ngay. Nếu giá tiếp 
 
 ---
 
-## 3. Tham số (mặc định = video)
+### 3. Tham số (mặc định = video)
 
 Đơn vị **pip** trong EA được quy đổi như sau: nếu symbol có 3 hoặc 5 chữ số thập phân thì 1 pip = 10 point, còn lại 1 pip = 1 point.
 Với **vàng XAUUSD**, dù sàn báo giá 2 hay 3 số lẻ, **1 pip = 0.01$**, nên các con số trong video được giữ đúng.
@@ -81,7 +92,7 @@ Với **vàng XAUUSD**, dù sàn báo giá 2 hay 3 số lẻ, **1 pip = 0.01$**,
 
 ---
 
-## 4. Cài đặt và biên dịch ra file `.ex5`
+### 4. Cài đặt và biên dịch ra file `.ex5`
 
 1. MT5 → **File → Open Data Folder** → chép `MomentumStopScalper.mq5` vào `MQL5/Experts/`.
 2. Mở **MetaEditor** (F4), mở file, nhấn **F7 (Compile)**. File `MomentumStopScalper.ex5` sẽ được tạo cùng thư mục.
@@ -91,7 +102,7 @@ Với **vàng XAUUSD**, dù sàn báo giá 2 hay 3 số lẻ, **1 pip = 0.01$**,
 
 ---
 
-## 5. "Chạy mọi sàn": EA tự thích ứng những gì
+### 5. "Chạy mọi sàn": EA tự thích ứng những gì
 
 - **Không khoá** tài khoản, sàn, hay ngày hết hạn.
 - Báo giá **2/3/4/5 số lẻ** và **hậu tố symbol** bất kỳ (EA dùng symbol của chart).
@@ -105,14 +116,14 @@ Với **vàng XAUUSD**, dù sàn báo giá 2 hay 3 số lẻ, **1 pip = 0.01$**,
 
 **Giới hạn bắt buộc:** cần **tài khoản HEDGING**, vì chiến lược giữ Buy và Sell cùng lúc. Trên tài khoản Netting, EA báo lỗi và không chạy. Hầu hết sàn forex MT5 đều cho mở tài khoản Hedging.
 
-### Dùng cho cặp khác (EURUSD, GBPUSD…)
+#### Dùng cho cặp khác (EURUSD, GBPUSD…)
 Bộ mặc định được hiệu chỉnh cho **vàng**. Nếu muốn giữ đúng **tỉ lệ so với spread và phí** như trong video, điểm khởi đầu để *kiểm thử* cho các cặp forex chính trên tài khoản ECN là:
 `Entry 0.5 · SL 3 · Trailing 3 · TrailingStart 3 · PendingStep 2.5 · MaxSpread 1.0` (đơn vị pip forex).
 Bộ số này chỉ để bắt đầu thử nghiệm, chưa được kiểm chứng. Bắt buộc tối ưu bằng Strategy Tester với dữ liệu tick thật của chính sàn bạn dùng.
 
 ---
 
-## 6. Kiểm thử trước khi chạy tiền thật
+### 6. Kiểm thử trước khi chạy tiền thật
 
 - Strategy Tester → Modelling: **"Every tick based on real ticks"**. Các chế độ khác cho kết quả sai hoàn toàn với scalper kiểu này.
 - Đặt đúng **commission** của sàn. Chính video cho thấy phí chiếm khoảng 92% lãi gộp.
@@ -120,7 +131,7 @@ Bộ số này chỉ để bắt đầu thử nghiệm, chưa được kiểm ch
 
 ---
 
-## 7. ⚠️ Cảnh báo rủi ro (rút ra từ chính số liệu trong video)
+### 7. ⚠️ Cảnh báo rủi ro (rút ra từ chính số liệu trong video)
 
 1. **Lợi thế mỗi lệnh cực mỏng.** Lãi gộp khoảng 0.076$ mỗi lệnh, phí 0.07$ mỗi lệnh, tức lãi ròng chỉ khoảng **0.006$/lệnh** sau khoảng 4.180 lệnh. Spread cao hơn 0.01–0.02$ hoặc phí cao hơn một chút là **lỗ ròng**.
 2. Kết quả phụ thuộc rất lớn vào **loại tài khoản**. Video dùng tài khoản ECN spread khoảng 0.09$. Tài khoản Standard có spread vàng 0.20–0.35$ gần như chắc chắn thua.
