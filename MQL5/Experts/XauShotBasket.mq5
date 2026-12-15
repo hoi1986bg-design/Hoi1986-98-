@@ -87,6 +87,9 @@ input double InpMaxTotalLossPct   = 0.0;   // Lo TONG toi da, % so du ban dau: d
 input double InpDailyTargetPct    = 0.0;   // Muc tieu lai NGAY %: dong het, nghi den mai (0 = tat)
 input bool   InpPropFirmMode      = false; // PROP FIRM: rui ro <=1%, lo ngay 4%, lo tong 8%, loc tin BAT
 input double InpInitialBalance    = 0.0;   // So du ban dau de tinh lo TONG (0 = tu ghi nhan lan chay dau)
+input int    InpMaxLossBasketsDay = 3;     // Thua N ro trong NGAY (moi chien luoc cong lai): ngung vao lenh moi den mai (0 = tat)
+input int    InpMaxLossPerStratDay = 2;    // Moi chien luoc thua N ro trong ngay: chien luoc do nghi den mai (0 = tat)
+input double InpMaxTotalOpenRiskPct = 4.0; // Tong rui ro dang mo toi da cua TAT CA ro (% so du, 0 = tat)
 
 input group "=== 3. CHI PHI SAN ==="
 input bool   InpAllowMinLot       = true;  // Rui ro khong du lot: van mo 1 lenh lot toi thieu cua san
@@ -124,7 +127,7 @@ input ENUM_PANEL_THEME InpTheme   = THEME_GOLD; // Mau panel
 input bool   InpApplyChartStyle   = true;  // Ap mau chart cua EA khi khoi dong
 
 input group "=== 6. CHIEN LUOC (live: panel dieu khien) ==="
-input bool   InpSniperOn          = true;  // SNIPER bat (video: true; anh chup panel live dang TAT)
+input bool   InpSniperOn          = false; // SNIPER bat (video tester: true; panel live trong anh: TAT -> mac dinh TAT)
 input bool   InpShotOn            = true;  // SHOT bat
 input bool   InpSwingOn           = true;  // SWING bat
 input bool   InpSessionsOnly      = true;  // true = chi trong khung gio, false = 24h
@@ -137,6 +140,7 @@ input int    InpSwingMinScore     = 50;    // Diem hop luu toi thieu cho SWING (
 input bool   InpADRBrake          = false; // SHOT/SNIPER: phanh ADR (khong vao CUNG chieu khi ADR da het)
 input double InpADRBrakePct       = 100.0; // Nguong ADR % de phanh
 input int    InpADRDays           = 10;    // So ngay tinh ADR
+input double InpMaxATRRatio       = 2.0;   // Bo qua lenh moi khi ATR M5 > x lan trung binh (giat manh/tin). 0 = tat
 input bool   InpUseIntermarket    = true;  // Dung DXY + Bac (SMT) cho boi canh
 input string InpDXYSymbol         = "";    // Ma DXY (de trong = tu tim, khong co thi tu tinh tu cap USD)
 input string InpSMTSymbol         = "";    // Ma so sanh SMT (de trong = tu tim XAGUSD)
@@ -159,6 +163,15 @@ input double InpTrailStepPips     = 1.0;   // Buoc doi SL toi thieu (pip)
 input int    InpTrendFast         = 21;    // EMA nhanh xac dinh xu huong M15/H1/H4
 input int    InpTrendSlow         = 50;    // EMA cham xac dinh xu huong M15/H1/H4
 
+input group "=== 8B. TP AO BAM GIA (an voi san) ==="
+input bool   InpVTPOn             = true;  // Bat TP ao: lai tu X gia tro len thi keo TP ao bam theo gia
+input double InpVTPStartPrice     = 2.0;   // X: lai bao nhieu GIA thi bat TP ao (vang: 1 gia = 1$ = 10 pip)
+input double InpVTPTrailPrice     = 1.0;   // TP ao cach dinh lai bao nhieu GIA (gia lui ve cham TP ao -> dong ca ro)
+input double InpVTPStartBTC       = 200.0; // Rieng BTC: lai bao nhieu gia thi bat TP ao
+input double InpVTPTrailBTC       = 100.0; // Rieng BTC: TP ao cach dinh bao nhieu gia
+input bool   InpVTPMoveRealSL     = true;  // Khi bat TP ao: doi SL that ve hoa von + phi (an toan khi mat mang)
+input bool   InpVTPLetRun         = false; // Khi bat TP ao: bo TP that tren san, de TP ao tu chot (gong lai)
+
 input group "=== 9. SNIPER (quet thanh khoan) ==="
 input bool   InpSniperNoSameSideAfterLoss = true; // Sau ro THUA: khong vao cung chieu den het ngay
 input int    InpSniperCooldownBars  = 6;   // Nghi sau moi ro (so nen M5, 6 = 30 phut)
@@ -180,7 +193,10 @@ input bool   InpShotNoChase         = false;// Bo qua neu gia da chay qua diem k
 input double InpShotChasePips       = 5;    // X pip (chong duoi gia)
 input double InpAntiImpulseATR      = 1.0;  // Chong xung luc: bo qua neu nen nguoc chieu > x ATR M5
 input double InpShotSLMinPips       = 30;   // SL toi thieu (pip)
-input double InpShotSLMaxPips       = 60;   // SL toi da (pip), vuot thi ep ve muc nay (anh: 6.0$)
+input double InpShotSLMaxPips       = 60;   // SL toi da (pip, anh: 6.0$)
+input double InpShotMaxClampPct     = 30;   // SL cau truc vuot max <= X% thi ep ve max; vuot nhieu hon thi BO lenh
+input double InpShotSLMinATR        = 0.8;  // SL toi thieu = x ATR M5 (chong dinh SL vi nhieu). 0 = tat
+input bool   InpShotNeedM15         = true; // M15 phai CUNG chieu H1 (false = chi can khong nguoc chieu)
 input int    InpShotArmBars         = 3;    // Diem kich hoat con hieu luc N nen M5
 
 input group "=== 11. SWING (bat lai tai moc, chi vang) ==="
@@ -222,6 +238,8 @@ struct SBasket
    double   level;      // moc gia lien quan
    double   mfe;        // loi nhuan lon nhat da dat (gia)
    double   beLock;     // muc khoa hoa von (gia), chot luc cham TP1
+   bool     vtpOn;      // TP ao da bat (lai >= X gia)
+   bool     vtpHit;     // gia da lui ve TP ao -> dong ca ro
    int      stage;      // 0 chua bao ve, 1 da qua TP1, 2 da qua TP2
    bool     done1;      // netting: da chot phan TP1
    bool     done2;      // netting: da chot phan TP2
@@ -368,6 +386,8 @@ SZone    g_blocks[];
 SZone    g_used[];
 SModTry  g_mod[];
 int      g_sniperBlockBuyDay = -1;
+int      g_lossToday = 0;
+int      g_lossStrat[4];
 int      g_sniperBlockSellDay = -1;
 datetime g_lastSniperTime = 0;
 
@@ -509,6 +529,9 @@ double EffTotalLoss()
    return (InpMaxTotalLossPct > 0.0 ? MathMin(InpMaxTotalLossPct, 8.0) : 8.0);
   }
 bool   EffNews()        { return (InpNewsFilter || g_prop); }
+// TP ao: vang 1 gia = 1.0; BTC dung input rieng; ma khac 1 gia = 10 pip
+double VTPStart()       { return (g_isBTC ? InpVTPStartBTC : (g_isGold ? InpVTPStartPrice : InpVTPStartPrice * 10.0 * g_pip)); }
+double VTPTrail()       { return (g_isBTC ? InpVTPTrailBTC : (g_isGold ? InpVTPTrailPrice : InpVTPTrailPrice * 10.0 * g_pip)); }
 double RiskBase()       { return MathMin(AccountInfoDouble(ACCOUNT_BALANCE), AccountInfoDouble(ACCOUNT_EQUITY)); }
 double MaxSpreadPrice() { return (g_isBTC ? InpMaxSpreadPipsBTC : InpMaxSpreadPips) * g_pip; }
 
@@ -946,6 +969,7 @@ void SaveBasketDyn(const int i)
    GvSet(BKey(id, "d1"), g_b[i].done1 ? 1.0 : 0.0);
    GvSet(BKey(id, "d2"), g_b[i].done2 ? 1.0 : 0.0);
    GvSet(BKey(id, "bl"), g_b[i].beLock);
+   GvSet(BKey(id, "vh"), g_b[i].vtpHit ? 1.0 : 0.0);
   }
 
 void SaveBasket(const int i)
@@ -967,7 +991,7 @@ void SaveBasket(const int i)
 
 void DeleteBasketGV(const int id)
   {
-   string f[] = {"st", "d", "R", "e", "sl", "t", "n1", "n2", "n3", "lot", "lv", "mfe", "stg", "d1", "d2", "bl"};
+   string f[] = {"st", "d", "R", "e", "sl", "t", "n1", "n2", "n3", "lot", "lv", "mfe", "stg", "d1", "d2", "bl", "vh"};
    for(int k = 0; k < ArraySize(f); k++)
       GvDel(BKey(id, f[k]));
   }
@@ -1017,6 +1041,8 @@ void LoadBaskets()
       b.done1    = (GvGet(BKey(id, "d1"), 0) > 0.5);
       b.done2    = (GvGet(BKey(id, "d2"), 0) > 0.5);
       b.beLock   = GvGet(BKey(id, "bl"), 0.0);
+      b.vtpHit   = (GvGet(BKey(id, "vh"), 0) > 0.5);
+      b.vtpOn    = (InpVTPOn && b.mfe >= VTPStart());
       b.createdMs = NowMs();
       if(b.R <= 0.0 || b.entry <= 0.0)
         {
@@ -1924,6 +1950,22 @@ bool CommonGate(const int strat, const int dir, string &why)
       why = "Co ro nguoc chieu chua bao ve";
       return false;
      }
+   if(InpMaxLossBasketsDay > 0 && g_lossToday >= InpMaxLossBasketsDay)
+     {
+      why = StringFormat("Da thua %d ro hom nay: nghi den mai", g_lossToday);
+      return false;
+     }
+   if(InpMaxLossPerStratDay > 0 && strat >= STRAT_SNIPER && strat <= STRAT_SWING &&
+      g_lossStrat[strat] >= InpMaxLossPerStratDay)
+     {
+      why = StringFormat("%s thua %d ro hom nay: nghi den mai", StratName(strat), g_lossStrat[strat]);
+      return false;
+     }
+   if(InpMaxATRRatio > 0.0 && g_ctx.atrAvg > 0.0 && g_ctx.atr > InpMaxATRRatio * g_ctx.atrAvg)
+     {
+      why = StringFormat("Bien dong giat: ATR = %.1f lan TB", g_ctx.atr / g_ctx.atrAvg);
+      return false;
+     }
    return true;
   }
 
@@ -1950,7 +1992,7 @@ double OpenRisk(const int strat)
          continue;
       int kind = 0;
       int bi = FindBasket(PosBasket(kind));
-      if(bi < 0 || g_b[bi].strat != strat)
+      if(bi < 0 || (strat > 0 && g_b[bi].strat != strat))
          continue;
       int dir = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY ? 1 : -1);
       double open = PositionGetDouble(POSITION_PRICE_OPEN);
@@ -2062,6 +2104,17 @@ bool OpenBasket(const int strat, const int dir, double sl, const double level)
          return false;
         }
      }
+   //--- tran TONG rui ro mo (moi chien luoc cong lai) - chi chan khi da co ro khac dang rui ro
+   if(InpMaxTotalOpenRiskPct > 0.0)
+     {
+      double other = OpenRisk(0);
+      double cap = RiskBase() * InpMaxTotalOpenRiskPct / 100.0;
+      if(other > 0.0 && other + lossLot * lot * n > cap)
+        {
+         SetStatus(strat, StringFormat("Cham tran tong rui ro mo %.1f%%", InpMaxTotalOpenRiskPct));
+         return false;
+        }
+     }
    //--- ky quy
    double margin = 0.0;
    ENUM_ORDER_TYPE ot = (dir > 0 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
@@ -2160,6 +2213,14 @@ bool OpenBasket(const int strat, const int dir, double sl, const double level)
 //+------------------------------------------------------------------+
 //| QUAN LY RO LENH                                                   |
 //+------------------------------------------------------------------+
+// Muc chot TP ao tinh theo khoang cach tu gia vao (don vi gia)
+double VTPLevel(const SBasket &b)
+  {
+   double lock = (b.beLock > 0.0 ? b.beLock : MathMin(g_beLock, 0.5 * VTPStart()));
+   double floorLv = MathMax(lock, CommissionPrice() + g_tickSize);
+   return MathMax(b.mfe - VTPTrail(), floorLv);
+  }
+
 void UpdateStage(const int i)
   {
    double fav = (g_b[i].dir > 0 ? g_tk.bid - g_b[i].entry : g_b[i].entry - g_tk.ask);
@@ -2186,9 +2247,35 @@ void UpdateStage(const int i)
       string what = (st == 1 ? "cham TP1 -> doi SL ve hoa von" : "cham TP2 -> trailing lenh chay");
       Notify(StringFormat("%s %s #%d: %s", StratName(g_b[i].strat), DirName(g_b[i].dir), g_b[i].id, what), C_GOLD);
      }
+   //--- TP AO: lai >= X gia thi bat, muc chot = dinh lai - khoang bam (khong bao gio duoi hoa von + phi)
+   if(InpVTPOn && !g_b[i].vtpHit)
+     {
+      double start = VTPStart();
+      if(!g_b[i].vtpOn && g_b[i].mfe >= start - eps)
+        {
+         g_b[i].vtpOn = true;
+         changed = true;
+         if(g_b[i].beLock <= 0.0)
+            g_b[i].beLock = MathMin(MathMin(g_beLock, 0.5 * InpTP1R * g_b[i].R), 0.5 * start);
+         Notify(StringFormat("%s %s #%d: lai %s -> BAT TP AO, chot neu lui ve %s", StratName(g_b[i].strat),
+                             DirName(g_b[i].dir), g_b[i].id, Px(g_b[i].mfe), Px(g_b[i].entry + g_b[i].dir * VTPLevel(g_b[i]))), C_GOLD);
+        }
+      if(g_b[i].vtpOn)
+        {
+         double lvl = VTPLevel(g_b[i]);
+         if(fav <= lvl + eps)
+           {
+            g_b[i].vtpHit = true;
+            changed = true;
+            Notify(StringFormat("%s %s #%d: CHOT TP AO (dinh lai %s, chot ~%s)", StratName(g_b[i].strat),
+                                DirName(g_b[i].dir), g_b[i].id, Px(g_b[i].mfe), Px(fav)), C_GREEN);
+           }
+        }
+     }
    if(changed)
       SaveBasketDyn(i);
   }
+
 
 double ClampSL(const int dir, double sl, const double oldSL)
   {
@@ -2297,6 +2384,14 @@ void ManageLeg(const int bi, const ulong t, const int kind)
    double R = b.R;
    long age = (long)TimeCurrent() - (long)b.openTime;
 
+   //--- TP ao da cham: dong lenh nay (moi lenh cua ro deu dong)
+   if(b.vtpHit)
+     {
+      if(CanTryModify(t))
+         ClosePos(t, dir, vol, "vtp");
+      return;
+     }
+
    //--- thoat theo thoi gian
    string why = "";
    if(b.strat == STRAT_SHOT && InpShotTimeStop && b.stage == 0 && age >= (long)InpShotMaxMinutes * 60)
@@ -2318,6 +2413,7 @@ void ManageLeg(const int bi, const ulong t, const int kind)
 
    double newSL = sl;
    double newTP = tp;
+   bool letRun = (InpVTPOn && InpVTPLetRun && b.vtpOn);
 
    //--- SL/TP bi thieu (san ECN / mo khong kem SL-TP)
    if(sl <= 0.0 && b.sl0 > 0.0)
@@ -2331,7 +2427,7 @@ void ManageLeg(const int bi, const ulong t, const int kind)
         }
       newSL = b.sl0;
      }
-   if(tp <= 0.0)
+   if(tp <= 0.0 && !letRun)
      {
       int k = (g_netting ? MaxKind(b) : kind);
       if(k >= KIND_TP1 && k <= KIND_TP3)
@@ -2351,7 +2447,8 @@ void ManageLeg(const int bi, const ulong t, const int kind)
 
    //--- hoa von sau TP1, trailing sau TP2
    bool manage = !(b.strat == STRAT_SWING && !InpSwingManage);
-   if(manage && InpBEAfterTP1 && b.stage >= 1)
+   bool vtpSafe = (InpVTPOn && InpVTPMoveRealSL && b.vtpOn);
+   if((manage && InpBEAfterTP1 && b.stage >= 1) || vtpSafe)
      {
       double lock = (b.beLock > 0.0 ? b.beLock : MathMin(g_beLock, 0.5 * InpTP1R * R));
       double be = NormPrice(open + dir * lock);
@@ -2369,16 +2466,17 @@ void ManageLeg(const int bi, const ulong t, const int kind)
    newSL = ClampSL(dir, newSL, sl);
 
    bool slChanged = (newSL > 0.0 && MathAbs(newSL - sl) >= g_tickSize * 0.5);
-   bool tpChanged = (newTP > 0.0 && MathAbs(newTP - tp) >= g_tickSize * 0.5);
+   bool tpRemove  = (letRun && tp > 0.0);
+   bool tpChanged = (!letRun && newTP > 0.0 && MathAbs(newTP - tp) >= g_tickSize * 0.5);
    if(tpChanged && !TpValid(dir, newTP))
       tpChanged = false;
-   if(!slChanged && !tpChanged)
+   if(!slChanged && !tpChanged && !tpRemove)
       return;
    if(!FreezeOk(dir, sl, tp))
       return;
    if(!CanTryModify(t))
       return;
-   ModifyPos(t, slChanged ? newSL : sl, tpChanged ? newTP : tp);
+   ModifyPos(t, slChanged ? newSL : sl, tpRemove ? 0.0 : (tpChanged ? newTP : tp));
   }
 
 // Lenh magic cua EA ma khong con du lieu ro (vd mat Global Variables): dung lai ro tu lenh
@@ -2489,12 +2587,25 @@ double BasketHistoryPL(const SBasket &b)
    return pl;
   }
 
+void SaveLossCounters()
+  {
+   GvSet("lossN", g_lossToday);
+   for(int s = STRAT_SNIPER; s <= STRAT_SWING; s++)
+      GvSet("lossS" + IntegerToString(s), g_lossStrat[s]);
+  }
+
 void FinalizeBasket(const int i)
   {
    SBasket b = g_b[i];
    double pl = BasketHistoryPL(b);
    if(pl < 0.0)
      {
+      g_lossToday++;
+      if(b.strat >= STRAT_SNIPER && b.strat <= STRAT_SWING)
+         g_lossStrat[b.strat]++;
+      SaveLossCounters();
+      if(InpMaxLossBasketsDay > 0 && g_lossToday == InpMaxLossBasketsDay)
+         Notify(StringFormat("Da thua %d ro hom nay -> ngung vao lenh moi den mai", g_lossToday), C_ORANGE);
       if(b.strat == STRAT_SHOT && InpShotLevelBlock)
          AddZone(g_blocks, b.dir, b.entry, (datetime)((long)TimeCurrent() + (long)InpShotLevelBlockHours * 3600));
       if(b.strat == STRAT_SNIPER && InpSniperNoSameSideAfterLoss)
@@ -2614,10 +2725,10 @@ void EvaluateShot()
       g_stSh = "Cho: H1 di ngang";
       return;
      }
-   if(g_ctx.trM15 == -d)
+   if(g_ctx.trM15 == -d || (InpShotNeedM15 && g_ctx.trM15 != d))
      {
       g_arm.active = false;
-      g_stSh = "Cho: M15 nguoc chieu H1";
+      g_stSh = (g_ctx.trM15 == -d ? "Cho: M15 nguoc chieu H1" : "Cho: M15 chua cung chieu H1");
       return;
      }
    if(InpProFilters)
@@ -2661,7 +2772,8 @@ void EvaluateShot()
          return;
         }
       bool touched = (r1.high >= e20 - 0.3 * atr);
-      bool retrace = (r1.close > r1.open || r2.close > r2.open);
+      // nhip hoi that: nen vua dong la nen tang, hoac nen truoc tang va nen vua dong chi la nen nho
+      bool retrace = (r1.close > r1.open || (r2.close > r2.open && MathAbs(r1.close - r1.open) < 0.5 * atr));
       if(touched && retrace)
         {
          g_arm.active  = true;
@@ -2698,7 +2810,7 @@ void EvaluateShot()
          return;
         }
       bool touched = (r1.low <= e20 + 0.3 * atr);
-      bool retrace = (r1.close < r1.open || r2.close < r2.open);
+      bool retrace = (r1.close < r1.open || (r2.close < r2.open && MathAbs(r1.close - r1.open) < 0.5 * atr));
       if(touched && retrace)
         {
          g_arm.active  = true;
@@ -2762,10 +2874,24 @@ void TryShotTrigger()
    double buf = 0.1 * g_ctx.atr + Spread();
    double sl = (d < 0 ? g_arm.slRef + buf : g_arm.slRef - buf);
    double R = MathAbs(sl - px);
-   double mn = InpShotSLMinPips * g_pip;
    double mx = InpShotSLMaxPips * g_pip;
+   double mn = MathMax(InpShotSLMinPips * g_pip, InpShotSLMinATR * g_ctx.atr);
+   if(mn > mx + g_tickSize)
+     {
+      g_arm.active = false;
+      g_stSh = StringFormat("Bo: ATR lon, SL can %.1f > toi da %.1f", mn, mx);
+      return;
+     }
    if(R > mx)
+     {
+      if(R > mx * (1.0 + InpShotMaxClampPct / 100.0))
+        {
+         g_arm.active = false;
+         g_stSh = StringFormat("Bo: SL cau truc %.1f qua xa (toi da %.1f)", R, mx);
+         return;
+        }
       R = mx;
+     }
    if(R < mn)
       R = mn;
    sl = px - d * R;
@@ -3076,6 +3202,9 @@ void CheckNewDay()
      {
       g_dayStartEq = GvGet("dayEq", eq);
       g_dayStop = (GvGet("dayStop", 0) > 0.5);
+      g_lossToday = (int)GvGet("lossN", 0);
+      for(int s = STRAT_SNIPER; s <= STRAT_SWING; s++)
+         g_lossStrat[s] = (int)GvGet("lossS" + IntegerToString(s), 0);
      }
    else
      {
@@ -3084,6 +3213,9 @@ void CheckNewDay()
       GvSet("dayKey", key);
       GvSet("dayEq", eq);
       GvSet("dayStop", 0);
+      g_lossToday = 0;
+      ArrayInitialize(g_lossStrat, 0);
+      SaveLossCounters();
      }
    g_stopReason = (g_dayStop ? "da cham gioi han ngay" : "");
    g_dayPeakEq = eq;
@@ -3533,6 +3665,9 @@ void DrawBasketLines()
       DrawSeg(p + "t3", t1, tEnd, (g_b[i].n3 > 0 ? e + d * InpTP3R * R : 0.0), C_GREEN, STYLE_DASH, "TP3");
       double sl = (g_b[i].curSL > 0.0 ? g_b[i].curSL : g_b[i].sl0);
       DrawSeg(p + "sl", t1, tEnd, sl, C_RED, STYLE_SOLID, "SL");
+      bool vt = (InpVTPOn && g_b[i].vtpOn && !g_b[i].vtpHit);
+      DrawSeg(p + "vt", t1, tEnd, (vt ? e + d * VTPLevel(g_b[i]) : 0.0), C_GOLD, STYLE_DASHDOT,
+              vt ? StringFormat("TP AO +%.2f", VTPLevel(g_b[i])) : "");
      }
   }
 
@@ -3582,6 +3717,16 @@ bool ConditionsText(string &txt)
       txt = "DANG TAI DU LIEU...";
       return false;
      }
+   if(InpMaxLossBasketsDay > 0 && g_lossToday >= InpMaxLossBasketsDay)
+     {
+      txt = StringFormat("THUA %d RO HOM NAY: NGHI DEN MAI", g_lossToday);
+      return false;
+     }
+   if(InpMaxATRRatio > 0.0 && g_ctx.atrAvg > 0.0 && g_ctx.atr > InpMaxATRRatio * g_ctx.atrAvg)
+     {
+      txt = StringFormat("BIEN DONG GIAT (ATR %.1fx TB)", g_ctx.atr / g_ctx.atrAvg);
+      return false;
+     }
    txt = "DIEU KIEN OK";
    return true;
   }
@@ -3595,6 +3740,11 @@ string StratStatus(const int strat, const bool on)
       if(g_b[i].strat != strat)
          continue;
       string stg = (g_b[i].stage == 0 ? "cho TP1" : (g_b[i].stage == 1 ? "da hoa von, cho TP2" : "trailing lenh chay"));
+      if(g_b[i].vtpHit)
+         stg = "dang chot TP AO";
+      else
+         if(g_b[i].vtpOn)
+            stg = StringFormat("TP AO +%.2f (dinh +%.2f)", VTPLevel(g_b[i]), g_b[i].mfe);
       return StringFormat("DANG GIU %s x%d @ %s | %s", DirName(g_b[i].dir), g_b[i].legsOpen, Px(g_b[i].entry), stg);
      }
    string s = (strat == STRAT_SNIPER ? g_stSn : (strat == STRAT_SHOT ? g_stSh : g_stSw));
@@ -4010,6 +4160,17 @@ int OnInit()
       InpAsiaStartGMT < 0 || InpAsiaStartGMT > 23 || InpAsiaEndGMT < 0 || InpAsiaEndGMT > 23)
      {
       Print("[XSB] Tham so khong hop le: TP x R > 0, so lenh 1-10, SL min <= max, EMA nhanh < cham, gio 0-23");
+      return INIT_PARAMETERS_INCORRECT;
+     }
+   if(InpVTPOn && (InpVTPStartPrice <= 0.0 || InpVTPTrailPrice <= 0.0 || InpVTPStartBTC <= 0.0 || InpVTPTrailBTC <= 0.0))
+     {
+      Print("[XSB] TP ao: muc bat va khoang bam phai > 0");
+      return INIT_PARAMETERS_INCORRECT;
+     }
+   if(InpShotMaxClampPct < 0.0 || InpShotSLMinATR < 0.0 || InpMaxATRRatio < 0.0 || InpMaxTotalOpenRiskPct < 0.0 ||
+      InpMaxLossBasketsDay < 0 || InpMaxLossPerStratDay < 0)
+     {
+      Print("[XSB] Tham so chong SL khong duoc am");
       return INIT_PARAMETERS_INCORRECT;
      }
 

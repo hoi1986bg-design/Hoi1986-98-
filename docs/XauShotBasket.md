@@ -68,7 +68,7 @@ Video quay EA phiên bản 1.20 trên XAUUSD H1. Cột bên phải là tên tham
 ### 1.6 Chỉ dùng trong Strategy Tester (khi chạy live thì panel điều khiển)
 | Thông số | Giá trị | Tham số EA |
 |---|---|---|
-| Bật SNIPER / SHOT / SWING | true / true / true | `InpSniperOn` / `InpShotOn` / `InpSwingOn` |
+| Bật SNIPER / SHOT / SWING | true / true / true | `InpSniperOn` / `InpShotOn` / `InpSwingOn`. **Từ bản cập nhật chống SL: SNIPER mặc định TẮT** (xem mục 5.1) |
 | Chỉ giao dịch trong khung giờ phiên | true | `InpSessionsOnly` |
 
 > Trong ảnh chụp panel live, người dùng đã **tắt SNIPER**. Muốn chạy giống ảnh thì bấm nút **BAT/TAT** của SNIPER trên panel. Trạng thái các nút được lưu lại, khởi động lại MT5 vẫn giữ nguyên.
@@ -186,6 +186,9 @@ Trước khi mở rổ, tất cả điều kiện sau phải đạt:
 7. Không có rổ **ngược chiều chưa được bảo vệ** (chưa chạm TP1) đang mở.
 8. **Bộ lọc chi phí**: (spread + phí) ≤ 20% khoảng TP1.
 9. Đủ ký quỹ. Với SWING: tổng rủi ro mở của các rổ SWING ≤ 3%.
+10. **Chưa thua quá 3 rổ trong ngày**, và chiến lược đó chưa thua quá 2 rổ trong ngày (mục 5.1).
+11. **Không có biến động giật**: ATR M5 hiện tại ≤ 2 lần ATR trung bình.
+12. **Tổng rủi ro mở** của tất cả rổ (cả 3 chiến lược) ≤ 4%. Rổ đã hòa vốn không tính rủi ro. Nếu chưa có rổ nào đang rủi ro thì rổ mới luôn được mở.
 
 ### 3.1 Điểm hợp lưu 0–100 (thay cho "NEURAL AI")
 Điểm được tính cho từng chiều:
@@ -205,14 +208,16 @@ Xu hướng của mỗi khung xác định bằng **EMA21 và EMA50**: EMA nhanh
 
 ### 3.2 SHOT – scalping theo xu hướng (vào giữa nến)
 Mỗi khi **nến M5 đóng**, EA kiểm tra (ví dụ cho lệnh SELL; BUY làm ngược lại):
-1. **H1 giảm**, M15 không tăng. Với bộ lọc PRO: H4 không tăng và **điểm hợp lưu ≥ 55**.
+1. **H1 giảm và M15 cũng giảm** (`InpShotNeedM15 = true`; bản cũ chỉ cần M15 không tăng). Với bộ lọc PRO: H4 không tăng và **điểm hợp lưu ≥ 55**.
 2. Trên M5: **EMA20 < EMA50**, và nến vừa đóng không hồi quá EMA50 + 0.2 ATR.
 3. **Chống xung lực**: nến tăng có thân > 1.0 × ATR M5 thì bỏ qua.
-4. Có **nhịp hồi**: đỉnh nến vừa đóng chạm gần EMA20 (≥ EMA20 − 0.3 ATR), và nến 1 hoặc nến 2 là nến tăng.
+4. Có **nhịp hồi thật**: đỉnh nến vừa đóng chạm gần EMA20 (≥ EMA20 − 0.3 ATR), và **nến vừa đóng là nến tăng**, hoặc nến trước đó tăng còn nến vừa đóng chỉ là nến nhỏ (thân < 0.5 ATR). Bản cũ chấp nhận cả trường hợp nến vừa đóng là nến giảm lớn, tức là vào lệnh đuổi theo giá.
 5. Khi đủ điều kiện, EA **"lên đạn"**: điểm kích hoạt = **đáy nến hồi**. Điểm này còn hiệu lực **3 nến M5** và bị hủy nếu giá vượt đỉnh nhịp hồi.
 
 Sau đó EA theo dõi **từng tick**. Giá **phá xuống dưới điểm kích hoạt** thì **mở rổ SELL 5 lệnh ngay lập tức**, giống các lệnh vào giữa nến trong lịch sử.
-- **SL** = đỉnh cao nhất 3 nến + 0.1 ATR + spread, **ép trong khoảng 30–60 pip** (3–6$).
+- **SL cấu trúc** = đỉnh cao nhất 3 nến + 0.1 ATR + spread.
+- **SL tối thiểu** = lớn hơn của 30 pip (3$) và **0.8 × ATR M5**, để SL không nằm trong vùng nhiễu. Nếu SL tối thiểu này đã lớn hơn 6$ (thị trường quá giật) thì **bỏ tín hiệu**.
+- **SL tối đa** = 60 pip (6$). SL cấu trúc vượt 6$ **không quá 30%** (≤ 7.8$) thì ép về 6$; vượt nhiều hơn thì **bỏ tín hiệu** (bản cũ luôn ép về 6$, khiến SL nằm giữa nhịp hồi và dễ bị quét).
 - Không mở nếu vùng giá đó vừa có rổ thua cùng chiều trong 6 giờ (bán kính 30 pip).
 
 ### 3.3 SWING – chờ giá bật lại tại mốc (vào lúc mở nến)
@@ -251,6 +256,8 @@ Mở rổ: 5 lệnh, cùng SL, lot = (rủi ro % × vốn) ÷ (SL × giá trị 
 Mỗi tick:
    ├─ Giá đạt +0.6R  → SL các lệnh còn lại = giá vào ± (spread + phí)   [hòa vốn có lãi nhỏ]
    ├─ Giá đạt +1.0R  → lệnh chạy trailing cách giá 0.5R (bước tối thiểu 1 pip)
+   ├─ TP ẢO: lãi ≥ 2 giá (2$) → bật TP ảo cách đỉnh lãi 1 giá, kéo theo giá;
+   │         giá lùi về TP ảo → đóng TẤT CẢ lệnh còn lại của rổ (mục 4.1)
    ├─ SHOT : sau 60 phút vẫn chưa chạm TP1 → đóng cả rổ
    ├─ SWING: sau 5 ngày chưa từng đạt +0.5R → đóng; tối thứ Sáu (20:00 GMT) đóng rổ chưa bảo vệ
    └─ Rổ hết lệnh → tổng kết lãi/lỗ; rổ thua thì chặn vùng giá (SHOT) hoặc chặn chiều (SNIPER)
@@ -265,6 +272,38 @@ Số lệnh nhỏ hơn 5 thì chia lại như sau:
 - **Tài khoản Hedging**: mỗi lệnh có TP riêng nằm sẵn trên máy chủ sàn, nên mất mạng thì TP/SL vẫn chạy.
 - **Tài khoản Netting** (chỉ giữ được 1 vị thế mỗi mã): EA mở **1 lệnh gộp** với TP = 3.2R. Khi chạm 0.6R thì **chốt một phần** (phần của TP1), khi chạm 1.0R chốt phần TP2, phần còn lại hòa vốn rồi trailing như trên. Trên Netting chỉ chạy **1 rổ mỗi lúc**.
 
+### 4.1 TP ảo bám giá (ẩn với sàn)
+
+TP ảo là mức chốt lời **EA tự theo dõi**, không đặt lên máy chủ sàn. Vì vậy sàn không nhìn thấy, và TP ảo không bị spread giãn quét trước.
+
+```
+Lãi (tính theo giá trung bình của rổ, đã trừ spread) đạt ≥ 2 giá
+   → BẬT TP ảo. Mức chốt = đỉnh lãi − 1 giá, nhưng không bao giờ thấp hơn hòa vốn + phí
+   → đồng thời dời SL thật trên sàn về hòa vốn + phí (lưới an toàn khi mất mạng / tắt máy)
+Giá tiếp tục chạy lên → TP ảo kéo lên theo (luôn cách đỉnh lãi 1 giá, chỉ tăng, không giảm)
+Giá lùi về chạm TP ảo  → ĐÓNG TẤT CẢ lệnh còn lại của rổ
+```
+
+Ví dụ: SELL vàng vào ở 4 000.0.
+- Giá xuống 3 998.0 (lãi 2 giá) → TP ảo bật ở 3 999.0 (khóa +1 giá).
+- Giá xuống 3 995.5 (lãi 4.5) → TP ảo kéo về 3 996.5 (khóa +3.5).
+- Giá hồi lên 3 996.5 → đóng cả rổ với khoảng +3.5 giá mỗi lệnh.
+
+| Tham số | Mặc định | Ý nghĩa |
+|---|---|---|
+| `InpVTPOn` | true | Bật/tắt TP ảo |
+| `InpVTPStartPrice` | 2.0 | Lãi bao nhiêu **giá** thì bật TP ảo. Vàng: 1 giá = 1$ = 10 pip. Mã khác (trừ BTC): 1 giá = 10 pip |
+| `InpVTPTrailPrice` | 1.0 | TP ảo cách đỉnh lãi bao nhiêu giá |
+| `InpVTPStartBTC` / `InpVTPTrailBTC` | 200 / 100 | Riêng BTC |
+| `InpVTPMoveRealSL` | true | Khi TP ảo bật thì dời SL thật về hòa vốn + phí |
+| `InpVTPLetRun` | false | `true` = gỡ TP thật trên sàn khi TP ảo bật, để TP ảo tự gồng lãi thay cho TP1/TP2/TP3 cố định |
+
+Lưu ý khi chỉnh:
+- Với SHOT (SL 3–6$), mức 2 giá nằm **trước** TP1 (0.6R = 1.8–3.6$). Như vậy rổ nào đã lãi 2$ rồi quay đầu sẽ được chốt khoảng +1$, thay vì quay về dính SL. Đổi lại, rổ thường bị chốt sớm hơn TP2/TP3 vì vàng M5 hồi 1$ rất thường xuyên.
+- Muốn **gồng xa hơn**: tăng `InpVTPTrailPrice` lên 1.5–2.0, hoặc bật `InpVTPLetRun`.
+- Muốn **giữ đúng chiến lược gốc** (chỉ TP1/TP2/TP3): đặt `InpVTPOn = false`.
+- Trạng thái TP ảo được lưu bằng Global Variables, nên khởi động lại MT5 vẫn giữ. Khi MT5 tắt, chỉ còn SL thật (đã dời về hòa vốn) bảo vệ lệnh.
+
 ---
 
 ## 5. Bảo vệ tài khoản
@@ -274,6 +313,23 @@ Số lệnh nhỏ hơn 5 thì chia lại như sau:
 - **Mục tiêu lãi ngày** (tắt mặc định): chạm thì đóng hết, nghỉ đến mai.
 - **Prop Firm** (nút trên panel hoặc `InpPropFirmMode`): rủi ro tối đa 1% (SWING 0.5%), lỗ ngày 4%, lỗ tổng 8%, tự bật lọc tin.
 - Nút **ĐÓNG HẾT** phải bấm 2 lần trong 4 giây để xác nhận.
+
+### 5.1 Chống dính SL liên tục (bản cập nhật)
+
+Kiểm tra lại logic cũ, đây là các nguyên nhân chính làm bot dính SL nhiều:
+
+| # | Nguyên nhân | Đã sửa |
+|---|---|---|
+| 1 | SHOT: SL cấu trúc thường > 6$ nhưng bị **ép cứng về 6$**, nên SL nằm giữa nhịp hồi và bị quét. SL tối thiểu 3$ lại nhỏ hơn 1 ATR M5 (~5$), nằm trong vùng nhiễu | SL ≥ max(3$, 0.8 ATR). SL cấu trúc vượt 6$ quá 30% thì **bỏ lệnh** thay vì ép (`InpShotSLMinATR`, `InpShotMaxClampPct`) |
+| 2 | SHOT: điều kiện nhịp hồi lỏng. Nến vừa đóng là nến giảm mạnh vẫn được coi là "hồi", nên vào lệnh đuổi giá | Nến vừa đóng phải là nến hồi, hoặc chỉ là nến nhỏ |
+| 3 | SHOT: M15 chỉ cần "không ngược chiều" H1, nên M15 đi ngang vẫn vào | M15 phải **cùng chiều** H1 (`InpShotNeedM15`) |
+| 4 | SNIPER bật mặc định. Đây là chiến lược ít bằng chứng nhất, vì panel live trong ảnh cũng **đang TẮT** SNIPER | `InpSniperOn = false` |
+| 5 | Nhiều chiến lược cùng vào một chiều, rủi ro dồn lên 5–7% | Trần **tổng rủi ro mở 4%** (`InpMaxTotalOpenRiskPct`) |
+| 6 | Ngày xấu (thị trường đi ngang hoặc đảo chiều liên tục) bot vẫn vào lệnh đến khi chạm lỗ ngày 5% | Thua **3 rổ/ngày** thì nghỉ, mỗi chiến lược thua **2 rổ/ngày** thì chiến lược đó nghỉ (`InpMaxLossBasketsDay`, `InpMaxLossPerStratDay`). Bộ đếm được lưu, khởi động lại vẫn giữ |
+| 7 | Vào lệnh lúc giá giật mạnh (tin, mở phiên), spread và trượt giá lớn | Bỏ qua khi ATR M5 > **2 lần** trung bình (`InpMaxATRRatio`) |
+| 8 | Lệnh đã lãi +2$ vẫn có thể quay về dính SL đủ, vì hòa vốn chỉ bật ở +0.6R (3.6$ với SL 6$) | **TP ảo** (mục 4.1): lãi 2 giá thì khóa lãi và dời SL thật về hòa vốn |
+
+> Các thay đổi này **giảm số lệnh** (bỏ bớt tín hiệu xấu) để đổi lấy tỉ lệ thắng cao hơn. Chưa có backtest xác nhận, vì trong môi trường làm việc không có MT5 và dữ liệu vàng. Hãy chạy Strategy Tester so sánh bản cũ (đặt các tham số mới về `0`/`false`) với bản mới trên cùng giai đoạn.
 
 ---
 
@@ -315,7 +371,7 @@ Số lệnh nhỏ hơn 5 thì chia lại như sau:
 - `1_Video_ECN`: đúng bảng trong video, spread tối đa 5 pip. Hợp với tài khoản Raw/Zero/ECN.
 - `2_Standard_USD`: tài khoản Standard, không phí, spread tối đa 8 pip. Lưu ý: spread vàng > 0.72$ sẽ bị **bộ lọc chi phí** chặn SHOT. Đây là chủ đích của bot gốc vì spread lớn ăn mất lợi thế.
 - `3_Cent`: tài khoản Cent, giống Standard.
-- `4_PropFirm`: quỹ cấp vốn.
+- `4_PropFirm`: quỹ cấp vốn. Chặt hơn: tối đa 2 rổ thua/ngày, tổng rủi ro mở 2%.
 
 Muốn chạy **nhiều chart / nhiều symbol** thì đặt **Magic khác nhau** cho mỗi chart.
 
@@ -326,6 +382,14 @@ Muốn chạy **nhiều chart / nhiều symbol** thì đặt **Magic khác nhau*
 | Tham số | Mặc định | Ý nghĩa |
 |---|---|---|
 | `InpInitialBalance` | 0 | Số dư ban đầu dùng cho lỗ tổng (0 = tự ghi nhận) |
+| `InpMaxLossBasketsDay` | 3 | Thua N rổ trong ngày (cộng mọi chiến lược) thì ngừng vào lệnh mới đến mai. 0 = tắt |
+| `InpMaxLossPerStratDay` | 2 | Mỗi chiến lược thua N rổ trong ngày thì chiến lược đó nghỉ đến mai. 0 = tắt |
+| `InpMaxTotalOpenRiskPct` | 4.0 | Trần tổng rủi ro mở của tất cả rổ (% số dư). 0 = tắt |
+| `InpMaxATRRatio` | 2.0 | Bỏ qua lệnh mới khi ATR M5 > x lần trung bình. 0 = tắt |
+| `InpShotMaxClampPct` | 30 | SL cấu trúc vượt SL tối đa ≤ X% thì ép về tối đa, vượt hơn thì bỏ lệnh. 999 = luôn ép như bản cũ |
+| `InpShotSLMinATR` | 0.8 | SL SHOT tối thiểu = x × ATR M5. 0 = tắt |
+| `InpShotNeedM15` | true | SHOT: M15 phải cùng chiều H1 |
+| `InpVTPOn` … `InpVTPLetRun` | xem mục 4.1 | TP ảo bám giá |
 | `InpMaxSpreadPipsBTC` | 50 | Spread tối đa với BTC (1 pip = 1$) |
 | `InpCostMaxPct` | 20 | Ngưỡng của bộ lọc chi phí (% khoảng TP1) |
 | `InpAsiaStartGMT` / `InpAsiaEndGMT` | 0 / 7 | Khung phiên Á |
@@ -370,6 +434,6 @@ Muốn chạy **nhiều chart / nhiều symbol** thì đặt **Magic khác nhau*
 
 1. **Phần vào lệnh là tái dựng**, không phải mã gốc. Kết quả sẽ khác bot gốc. Bắt buộc backtest và chạy **demo ít nhất 2–4 tuần** trước khi dùng tiền thật.
 2. Ảnh chụp chỉ cho thấy **một ngày lãi**. Lịch sử 23/10 và tháng hiện tại (−28.06) cho thấy bot gốc cũng có ngày lỗ.
-3. Rủi ro 2% mỗi rổ, cộng thêm các rổ SWING (tới 3%) và nhiều chiến lược chạy song song, có thể khiến **tổng rủi ro mở cùng lúc lên 5–7%**. Hãy giảm `InpRiskPercent` nếu chưa quen.
+3. Rủi ro 2% mỗi rổ, cộng thêm các rổ SWING (tới 3%) và nhiều chiến lược chạy song song. Bản cập nhật giới hạn **tổng rủi ro mở ở 4%** (`InpMaxTotalOpenRiskPct`). Hãy giảm `InpRiskPercent` nếu chưa quen.
 4. Spread và phí quyết định lợi thế của chiến lược. Tài khoản spread cao sẽ bị bộ lọc chặn phần lớn tín hiệu SHOT.
 5. **Không có EA nào đảm bảo lợi nhuận.** Chỉ dùng số vốn bạn chấp nhận mất.
