@@ -2,7 +2,7 @@
 
 | EA | Mô tả | Tài liệu |
 |---|---|---|
-| **XAU SHOT BASKET** – [`MQL5/Experts/XauShotBasket.mq5`](MQL5/Experts/XauShotBasket.mq5) | EA vàng giao dịch theo rổ lệnh: 5 lệnh mỗi tín hiệu, TP 0.6R / 1.0R / 3.2R, hòa vốn sau TP1, trailing sau TP2, **TP ảo bám giá** (lãi ≥ 2 giá thì khóa lãi). Bộ lọc chống dính SL liên tục (giới hạn rổ thua/ngày, trần tổng rủi ro, lọc biến động giật). 3 chiến lược M5 SNIPER / SHOT / SWING. Có panel, thanh bối cảnh (DXY, phiên Á, NY open, SMT, ADR), bảo vệ tài khoản, chế độ Prop Firm. Preset cho ECN / Standard / Cent / Prop Firm nằm trong [`MQL5/Presets/`](MQL5/Presets/) | [`docs/XauShotBasket.md`](docs/XauShotBasket.md) |
+| **XAU SHOT BASKET** – [`MQL5/Experts/XauShotBasket.mq5`](MQL5/Experts/XauShotBasket.mq5) | EA vàng giao dịch theo rổ lệnh: 5 lệnh mỗi tín hiệu, TP 0.6R / 1.0R / 3.2R, hòa vốn sau TP1, trailing sau TP2, **TP ảo bám giá** (lãi ≥ 2 giá thì khóa lãi). Bộ lọc chống dính SL liên tục (giới hạn rổ thua/ngày, trần tổng rủi ro, lọc biến động giật). 3 chiến lược M5 SNIPER / SHOT / SWING. Có panel, thanh bối cảnh (DXY, phiên Á, NY open, SMT, ADR), bảo vệ tài khoản, chế độ Prop Firm. Có sẵn file biên dịch [`XauShotBasket.ex5`](MQL5/Experts/XauShotBasket.ex5). Preset cho ECN / Standard / Cent / Prop Firm nằm trong [`MQL5/Presets/`](MQL5/Presets/) | [`docs/XauShotBasket.md`](docs/XauShotBasket.md) |
 | **Momentum Stop Scalper** – [`MQL5/Experts/MomentumStopScalper.mq5`](MQL5/Experts/MomentumStopScalper.mq5) | Scalper vàng M1: cặp Buy Stop / Sell Stop ±0.05$, SL 0.30$, trailing 0.30$, tối đa 7 lệnh | Phần dưới đây |
 
 **Biên dịch ra `.ex5`:** chép file `.mq5` vào `MQL5\Experts\`, mở bằng MetaEditor rồi nhấn **F7**.

@@ -336,10 +336,10 @@ Kiểm tra lại logic cũ, đây là các nguyên nhân chính làm bot dính S
 ## 6. Cài đặt và biên dịch ra file `.ex5`
 
 1. MT5 → **File → Open Data Folder**:
-   - chép `XauShotBasket.mq5` vào `MQL5\Experts\`;
+   - chép `XauShotBasket.ex5` (bản đã biên dịch sẵn) hoặc `XauShotBasket.mq5` vào `MQL5\Experts\`;
    - chép các file `.set` vào `MQL5\Presets\`.
-2. Mở **MetaEditor** (F4), mở `XauShotBasket.mq5`, nhấn **F7 (Compile)**. File **`XauShotBasket.ex5`** sẽ xuất hiện cùng thư mục.
-   > Trong môi trường tôi làm việc không có MetaEditor nên không biên dịch sẵn được file `.ex5`. Bạn cần tự nhấn F7. Nếu MetaEditor báo lỗi, gửi lại nguyên văn dòng lỗi để sửa.
+2. **Dùng bản biên dịch sẵn** [`MQL5/Experts/XauShotBasket.ex5`](../MQL5/Experts/XauShotBasket.ex5): biên dịch ngày 15/12/2026 bằng MetaEditor 64-bit chính hãng (tải từ MetaQuotes), kết quả **0 errors, 0 warnings**. Chép vào rồi bấm **Refresh** trong cửa sổ Navigator, hoặc khởi động lại MT5.
+   **Hoặc tự biên dịch:** mở **MetaEditor** (F4), mở `XauShotBasket.mq5`, nhấn **F7 (Compile)**. File `XauShotBasket.ex5` sẽ xuất hiện cùng thư mục. Mỗi lần sửa file `.mq5` phải biên dịch lại.
 3. Kéo EA vào chart **XAUUSD** (hậu tố nào cũng được: `m`, `z`, `.ecn`, `c`, `.pro`…). Khung thời gian nào cũng được.
 4. Tab **Common**: tick **Allow Algo Trading**. Tab **Inputs**: bấm **Load** để nạp preset phù hợp tài khoản.
 5. Bật nút **Algo Trading** trên thanh công cụ MT5.
