@@ -136,18 +136,18 @@ Phần lệch vài cent là do video chỉ cho thấy giá mỗi 0.5 giây và s
 | `InpLotMode` / `InpBalanceStep` | Theo số dư / 366 | 0.01 lot cho mỗi 366 số dư: 36,635 → 1 lot, khoảng 73,000 → 2 lot |
 | `InpMagic` | 20261207 | Khác StopReverseTrail, nên chạy song song trên 2 biểu đồ được |
 
-Các tham số còn lại (bộ lọc spread, giờ giao dịch, giới hạn lỗ ngày, panel…) giống StopReverseTrail, xem [README](../README.md#3-tham-số).
+Các tham số còn lại (bộ lọc spread, giờ giao dịch, giới hạn lỗ ngày, panel…) giống StopReverseTrail, xem [tài liệu StopReverseTrail](StopReverseTrail.md#3-tham-số).
 
 ---
 
 ## 6. Cài đặt, sàn và loại tài khoản
 
-- Cài đặt giống [README mục 4](../README.md#4-cài-đặt-và-biên-dịch-ra-ex5), chỉ khác tên file: chép `StraddleTrail.mq5` vào `MQL5/Experts/`, mở MetaEditor, bấm **F7** để ra `StraddleTrail.ex5`.
+- Cài đặt giống [StopReverseTrail mục 4](StopReverseTrail.md#4-cài-đặt-và-biên-dịch-ra-ex5), chỉ khác tên file: chép `StraddleTrail.mq5` vào `MQL5/Experts/`, mở MetaEditor, bấm **F7** để ra `StraddleTrail.ex5`.
 - Gắn vào biểu đồ **XAUUSD** (mọi hậu tố: `XAUUSD.e`, `XAUUSDm`, `XAUUSD+`…). Khung thời gian không ảnh hưởng: EA chạy theo từng tick, video dùng M5.
-- Chạy trên **GTC, Vantage, KVB, Exness** và mọi sàn MT5 khác, tài khoản **USD, ECN, CENT**, Hedging hoặc Netting. EA tự thích ứng số lẻ, kiểu khớp lệnh, stops/freeze level, lot step… (bảng ở [README mục 5](../README.md#5-chạy-trên-nhiều-sàn-và-nhiều-loại-tài-khoản)).
+- Chạy trên **GTC, Vantage, KVB, Exness** và mọi sàn MT5 khác, tài khoản **USD, ECN, CENT**, Hedging hoặc Netting. EA tự thích ứng số lẻ, kiểu khớp lệnh, stops/freeze level, lot step… (bảng ở [StopReverseTrail mục 5](StopReverseTrail.md#5-chạy-trên-nhiều-sàn-và-nhiều-loại-tài-khoản)).
 - Tài khoản **CENT**: lot theo số dư tự quy đổi. Ví dụ số dư 36,635 USC (= 366$) cho 1.00 lot cent, tương đương 0.01 lot chuẩn, đúng tỉ lệ rủi ro như video. Nếu muốn rủi ro mỗi lệnh theo % thì đặt `InpLotMode = 2` và `InpRiskPercent` (ví dụ 0.35%).
 - Sàn có **stops level lớn hơn 0.35** với vàng: EA tự nới trailing cho đủ khoảng cách tối thiểu. Kết quả khi đó sẽ khác video một chút.
-- **Bot không vào lệnh?** Đọc dòng `TRANG THAI` trên bảng của EA và làm theo bảng ở [README: Bot không vào lệnh?](../README.md#bot-không-vào-lệnh). Từ v1.01, EA ghi rõ lý do, hiện mã lỗi gần nhất của sàn kèm cách sửa, và bật cửa sổ cảnh báo khi người dùng cần xử lý (Algo Trading tắt, mật khẩu investor, sai symbol, thiếu ký quỹ…).
+- **Bot không vào lệnh?** Đọc dòng `TRANG THAI` trên bảng của EA và làm theo bảng ở [StopReverseTrail: Bot không vào lệnh?](StopReverseTrail.md#bot-không-vào-lệnh). Từ v1.01, EA ghi rõ lý do, hiện mã lỗi gần nhất của sàn kèm cách sửa, và bật cửa sổ cảnh báo khi người dùng cần xử lý (Algo Trading tắt, mật khẩu investor, sai symbol, thiếu ký quỹ…).
 
 ---
 
@@ -158,7 +158,7 @@ Các tham số còn lại (bộ lọc spread, giờ giao dịch, giới hạn l�
 3. **Ngưỡng bắt đầu trailing 0.65**: lịch sử cho thấy nó nằm trong khoảng 0.61 – 0.71. Chọn 0.65 vì lệnh thắng nhỏ nhất đúng +0.30 = 0.65 − 0.35.
 4. **Lot**: lot 2 từ 17:21 tới 17:41:15, rồi lot 1 từ 17:41:47. Giả thuyết là lot tính theo số dư và giữa hai lệnh có rút tiền, khiến số dư còn 36,635. Có thể người dùng tự đổi lot. Muốn giống hệt, chọn `InpLotMode = 0` và đặt `InpFixedLot`.
 5. **Thời gian chờ 1 giây** sau khi đóng lệnh: ước lượng từ video (0.5–1.5 giây, có trễ hiển thị).
-6. **Chưa biên dịch được** trong môi trường viết mã này (không có MetaEditor). EA mới dùng chung bộ máy với StopReverseTrail, chỉ khác giá trị mặc định và thêm tuỳ chọn giữ SL. Nếu F7 báo lỗi, gửi lại nội dung lỗi để sửa.
+6. **Chưa chạy thử trên MT5.** Mã đã biên dịch bằng MetaEditor: 0 lỗi, 0 cảnh báo. EA mới dùng chung bộ máy với StopReverseTrail, chỉ khác giá trị mặc định và thêm tuỳ chọn giữ SL. Chưa backtest trong Strategy Tester và chưa chạy trên tài khoản của sàn.
 
 ---
 
