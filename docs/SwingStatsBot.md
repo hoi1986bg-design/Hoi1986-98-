@@ -1,4 +1,4 @@
-# SWING STATS BOT (v1.10) – bot MT5 đã tích hợp sẵn chỉ báo Swing Statistics
+# SWING STATS BOT (v1.11) – bot MT5 đã tích hợp sẵn chỉ báo Swing Statistics
 
 File chạy: [`SwingStatsBot.ex5`](../MQL5/Experts/SwingStatsBot.ex5) · Mã nguồn: [`SwingStatsBot.mq5`](../MQL5/Experts/SwingStatsBot.mq5)
 
@@ -21,7 +21,7 @@ Bot tự tính toàn bộ chỉ báo Swing Statistics Full Suite ngay bên trong
 1. MT5 → **File → Open Data Folder** → chép `SwingStatsBot.ex5` vào `MQL5\Experts` (chép đè bản cũ).
 2. Trong Navigator bấm chuột phải **Expert Advisors → Refresh**.
 3. **Gỡ bot cũ khỏi chart**, rồi kéo bot mới vào **một** chart vàng, khung nào cũng được. Tick **Allow Algo Trading** → OK.
-4. Trong tab **Inputs** bấm **Reset** để lấy tham số mới của v1.10.
+4. Trong tab **Inputs** bấm **Reset** để lấy tham số mới.
 5. Bật nút **Algo Trading** trên thanh công cụ (màu xanh).
 
 Dòng **Trạng thái** trên bảng ghi **SẴN SÀNG, CHỜ SỐ MỚI** màu xanh là xong.
@@ -78,6 +78,35 @@ Với vàng, 1 giá = 1$.
 | **Bảo vệ vốn** | Rủi ro 0,25% vốn mỗi lệnh. Lỗ 5% trong ngày hoặc thua 4 lệnh trong ngày thì nghỉ đến mai |
 
 **Nút LÃI trên bảng:** **KHÓA +1.5 GIÁ** (mặc định) → **BÁM SÓNG** (chạm P90 thì chốt 50% và dời SL ảo về hòa vốn, phần còn lại giữ tới sóng ngược) → **BÁM RỘNG** (như BÁM SÓNG, thêm kéo SL ảo cách đỉnh lãi 5 ATR).
+
+### Không thấy SL ảo di chuyển?
+
+1. **Cột S/L của MT5 luôn trống.** Đó là chủ ý: sàn không được biết SL. SL ảo chỉ hiện bằng đường kẻ trên chart và trên bảng của bot.
+2. **Nút LÃI đang ở kiểu nào?**
+
+| Nút LÃI | SL ảo di chuyển thế nào | Từ lúc khóa đến lúc đóng (tick thật 2025–2026) |
+|---|---|---|
+| **KHÓA +1.5 GIÁ** | Đứng yên đến khi lãi chạm +1,5 giá, rồi bám cách đỉnh lãi 0,5 giá | Thường chỉ **2–16 giây**, vì giá lùi 0,5 giá là chốt |
+| **BÁM RỘNG** | Bám cách đỉnh lãi 5 ATR, dời từ từ | Thường **4–16 giờ** |
+| **BÁM SÓNG** | **Đứng yên** đến TP1 (P90), rồi về hòa vốn và đứng yên tới sóng ngược | Thường 5–23 giờ |
+
+3. **Lãi tính sau spread.** Giá chạy 1,5 giá chưa đủ; phải thấy số lãi trên bảng chạm +1,5.
+
+Từ v1.11, bot để lại dấu vết để bạn xem lại:
+
+- Mỗi lần SL ảo dời đáng kể đều ghi trong nhật ký: `M15 BUY SL ảo bám giá, dời tới 3662.93 (+1.7 giá)`.
+- Bảng ghi `đang bám giá, đã dời 4 lần`. Khi chưa khóa thì ghi đỉnh lãi đã đạt.
+- 10 lệnh vừa đóng để lại vết trên chart: nét chấm từ điểm vào đến điểm ra, **đoạn vàng** là quãng SL ảo đã dời để khóa lãi, và số giá ăn được. Rê chuột lên số để xem chi tiết.
+
+Muốn SL ảo bám xa hơn thì tăng `InpTightGia`, nhưng kết quả không khá hơn (vốn 10.000 USD, kiểu vào MỌI ĐỈNH ĐÁY):
+
+| `InpTightGia` | Từ khóa đến đóng (trung vị, 2025–2026) | Vốn cuối 2023–2024 | Vốn cuối 2025–2026 |
+|---|---|---|---|
+| **0,5** (mặc định) | 6 giây | 5.087 | 3.752 |
+| 1,5 | 42 giây | 4.888 | 3.246 |
+| 3,0 | 84 giây | 4.664 | 3.429 |
+
+Muốn vừa thấy SL ảo bám giá, vừa có lãi khi thử: chọn **VÀO: CHẶT + LÃI: BÁM RỘNG** (mục 5).
 
 Muốn có thêm lớp bảo vệ khi mất mạng: bật `InpEmergencySL`. Bot đặt một SL thật xa gấp 1,5 lần SL ảo, nhưng khi đó sàn sẽ nhìn thấy.
 
