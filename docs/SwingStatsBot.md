@@ -1,44 +1,45 @@
-# SWING STATS BOT (v1.00) – bot MT5 đã tích hợp sẵn chỉ báo Swing Statistics
+# SWING STATS BOT (v1.10) – bot MT5 đã tích hợp sẵn chỉ báo Swing Statistics
 
 File chạy: [`SwingStatsBot.ex5`](../MQL5/Experts/SwingStatsBot.ex5) · Mã nguồn: [`SwingStatsBot.mq5`](../MQL5/Experts/SwingStatsBot.mq5)
 
 Bot tự tính toàn bộ chỉ báo Swing Statistics Full Suite ngay bên trong, trên cả **M15, M30 và H1**. Chỉ cần **một file `.ex5`**: không cần file chỉ báo, không cần bật "Allow DLL imports".
 
 > **Đọc trước khi chạy tiền thật**
-> - Bot **thua nhiều lệnh hơn thắng** (thắng khoảng 35%). Tiền lãi đến từ số ít lệnh bám được sóng dài.
-> - Trên tick thật bot có lãi nhưng **lãi mỏng**, từng có lúc sụt khoảng 15% vốn (mục 5). Kết quả cũ không bảo đảm tương lai.
-> - Hãy chạy demo vài tuần trước.
+> - Mặc định bot chạy đúng luật bạn yêu cầu: **số xanh ở đỉnh → SELL, số đỏ ở đáy → BUY, khóa lãi từ +1,5 giá**. Trên tick thật, luật này thắng 67–83% số lệnh nhưng **vẫn lỗ nặng**: 10.000 USD còn 5.087 USD (2023–2024) và 3.752 USD (2025–2026). Chỉ 1 trong 44 tháng có lãi.
+> - Kiểu có lãi tốt nhất khi thử là **VÀO: CHẶT + LÃI: BÁM SÓNG** (+34% mỗi giai đoạn). Bấm 2 nút trên bảng để chuyển, xem mục 5.
+> - SL chỉ là ảo, sàn không nhìn thấy. Nếu MT5 tắt hoặc mất mạng thì **lệnh không có SL nào bảo vệ**. Nên dùng VPS.
+> - Hãy chạy demo trước.
 
 ![Bot trên chart](SwingStatsBot.png)
 
-*Ảnh chụp trong MT5 khi phát lại tick thật ngày 16/12/2026, tài khoản giả lập.*
+*Ảnh chụp trong MT5 khi phát lại tick thật tháng 12/2026, tài khoản giả lập.*
 
 ---
 
 ## 1. Cài đặt
 
-1. **Gỡ bot cũ (MMIndicatorBot) khỏi chart trước.** Lệnh bot cũ đang giữ sẽ không được bot mới quản lý: đóng lệnh đó, hoặc để bot cũ chạy đến khi đóng xong.
-2. MT5 → **File → Open Data Folder** → chép `SwingStatsBot.ex5` vào `MQL5\Experts`.
-3. Trong Navigator bấm chuột phải **Expert Advisors → Refresh**.
-4. Mở **một** chart vàng, khung nào cũng được, kéo bot vào. Tick **Allow Algo Trading** → OK.
+1. MT5 → **File → Open Data Folder** → chép `SwingStatsBot.ex5` vào `MQL5\Experts` (chép đè bản cũ).
+2. Trong Navigator bấm chuột phải **Expert Advisors → Refresh**.
+3. **Gỡ bot cũ khỏi chart**, rồi kéo bot mới vào **một** chart vàng, khung nào cũng được. Tick **Allow Algo Trading** → OK.
+4. Trong tab **Inputs** bấm **Reset** để lấy tham số mới của v1.10.
 5. Bật nút **Algo Trading** trên thanh công cụ (màu xanh).
 
-Dòng **Trạng thái** trên bảng ghi **SẴN SÀNG, CHỜ SÓNG MỚI** màu xanh là xong.
+Dòng **Trạng thái** trên bảng ghi **SẴN SÀNG, CHỜ SỐ MỚI** màu xanh là xong.
 
+- Lệnh v1.00 đang giữ được bot mới nhận lại, và SL thật của bản cũ được gỡ khỏi sàn. SL bạn tự đặt tay thì bot không đụng tới.
 - Chỉ gắn **một chart cho mỗi symbol**: một bot đã chạy đủ 3 khung.
 - Đổi khung chart chỉ đổi hình vẽ của chỉ báo, không ảnh hưởng việc vào lệnh.
-- Bot canh SL ảo nên MT5 phải chạy liên tục. Nên dùng VPS.
-- **Chỉ dùng cho vàng.** Thử cùng luật trên 11 cặp tiền: trung bình hòa vốn, EURUSD và AUDUSD lỗ.
+- **Chỉ dùng cho vàng.**
 
 ---
 
 ## 2. Vốn cần có
 
-SL đặt tại chân sóng nên khá xa. Với vàng cuối năm 2026, một lần SL của lot 0,01 mất khoảng **21 USD (M15), 29 USD (M30), 43 USD (H1)**. Bot bỏ lệnh nếu một lần SL vượt **2% vốn**.
+SL ảo đặt tại đỉnh/đáy của con số nên khá xa. Với vàng cuối năm 2026, một lần SL của lot 0,01 mất khoảng **21 USD (M15), 29 USD (M30), 43 USD (H1)**. Bot bỏ lệnh nếu một lần SL vượt **2% vốn**.
 
 | Tài khoản | Vốn | Kết quả |
 |---|---|---|
-| USD | từ 5.000 USD | Nên dùng. Chạy đủ 3 khung |
+| USD | từ 5.000 USD | Chạy đủ 3 khung |
 | USD | 1.000 – 2.000 USD | Bỏ bớt lệnh, rủi ro mỗi lệnh lớn hơn. Khi thử 1.000 USD, vốn từng sụt 30–40% |
 | USD | dưới 500 USD | Gần như không vào lệnh. Hãy dùng CENT |
 | CENT (lot nhỏ hơn 100 lần) | từ 50 USD = 5.000 cent | Tương đương tài khoản USD 5.000 |
@@ -49,24 +50,18 @@ Một số sàn vẫn dùng lot lớn cho tài khoản CENT; bot tự tính theo
 
 ## 3. Bot vào lệnh thế nào
 
-Chỉ báo Swing Statistics **không có mũi tên mua bán**. Nó vẽ các con sóng bằng ZigZag và thống kê cỡ sóng. Vì vậy bot lấy tín hiệu từ chính lúc chỉ báo **xác nhận sóng mới**:
-
-- Giá quay đầu đủ **2 × ATR(14)** khi nến đóng cửa → chỉ báo đổi sang sóng mới → bot xét vào lệnh.
-- **Sóng TĂNG mới → BUY. Sóng GIẢM mới → SELL.**
-
-Bot chỉ vào khi đủ cả ba điều kiện (lọc **CHẶT**, mặc định):
-
-| Điều kiện | Lấy từ chỉ báo |
+| Chỉ báo hiện | Bot làm |
 |---|---|
-| Có sóng mới vừa xác nhận ở M15, M30 hoặc H1 | Đoạn ZigZag mới |
-| Sóng hiện tại của **cả M15, M30 và H1 cùng chiều** | Ô SÓNG HIỆN TẠI của 3 khung |
-| Sóng hồi vừa xong **không dài hơn số nến trung vị** | Ô SỐ NẾN TV |
+| Số màu **xanh** ở **đỉnh** (ví dụ 383p) | **SELL** |
+| Số màu **đỏ** ở **đáy** (ví dụ 154p) | **BUY** |
 
-Thêm: spread ≤ 0,8 giá và ≤ 10% khoảng SL, còn trong 5 phút đầu nến mới, giá chưa chạy xa quá 0,3 ATR. Mỗi khung tối đa 1 lệnh, không ôm hai chiều cùng lúc. Tài khoản Netting chỉ giữ 1 lệnh.
+Mỗi khung M15, M30, H1 đi theo số của riêng khung đó, mỗi khung tối đa 1 lệnh. Trung bình **11–15 lệnh mỗi ngày**. Hai khung có thể giữ hai chiều khác nhau. Tài khoản Netting chỉ giữ được 1 lệnh.
 
-Trung bình khoảng **2–3 lệnh mỗi ngày**. Có ngày không có lệnh nào.
+**Vì sao bot không bán đúng tại đỉnh?** Con số chỉ hiện sau khi giá đã quay đầu đủ **2 × ATR** và nến đã đóng. Trước lúc đó số có màu vàng và còn thay đổi. Khi số xanh hiện ra, giá đã rời đỉnh trung bình **17 giá (M15), 24 giá (M30), 35 giá (H1)** (đo trong 2025–2026). Nhìn lại chart thì con số nằm ngay đỉnh, nhưng lúc giá ở đỉnh thì chưa có số. Chữ **SELL / BUY** trên chart đánh dấu đúng cây nến mà con số hiện ra.
 
-**Nút LỌC trên bảng:** CHẶT (mặc định) → 3 KHUNG (bỏ điều kiện sóng hồi) → MỌI SÓNG. Chế độ **MỌI SÓNG lỗ nặng khi thử**, không nên dùng.
+Bot bỏ lệnh khi: spread > 0,8 giá hoặc > 10% khoảng SL, đã quá 5 phút đầu nến mới, giá đã chạy xa quá 0,3 ATR, hoặc chạm giới hạn lỗ trong ngày. Lý do luôn được ghi trên bảng.
+
+**Nút VÀO trên bảng** có 3 kiểu: **MỌI ĐỈNH ĐÁY** (mặc định) → **CHẶT** (cả 3 khung cùng chiều và sóng hồi ngắn, khoảng 2–3 lệnh mỗi ngày) → **3 KHUNG** (chỉ cần 3 khung cùng chiều).
 
 ---
 
@@ -76,66 +71,52 @@ Với vàng, 1 giá = 1$.
 
 | Việc | Chi tiết |
 |---|---|
-| **SL ảo** | Đúng chân sóng (đỉnh/đáy ZigZag vừa xác nhận). Sàn không thấy mức này |
-| **SL cứu hộ** | SL thật trên sàn, xa gấp 1,5 lần SL ảo, phòng khi mất mạng |
-| **TP1 = P90 của chỉ báo** | Chốt 50% lot, dời SL ảo về hòa vốn. Lot 0,01 không chia được thì chỉ dời SL |
-| **Phần còn lại** | Giữ đến khi có sóng ngược chiều hợp lệ |
+| **SL ảo** | Đúng tại đỉnh/đáy của con số. **Không gửi SL hay TP lên sàn.** Bạn thấy đường đỏ **SL ẢO** kèm giá trên chart và trên bảng |
+| **Khóa lãi từ +1,5 giá** | Lãi chạm +1,5 giá: khóa ngay khoảng +1,0 giá, rồi kéo mức chốt theo giá, cách đỉnh lãi **0,5 giá**. Đường chuyển sang màu vàng **KHÓA LÃI** |
+| **Có số ngược lại ở khung đó** | Đóng lệnh, vào chiều mới |
 | **Tối thứ Sáu 20:00 GMT** | Đóng hết |
 | **Bảo vệ vốn** | Rủi ro 0,25% vốn mỗi lệnh. Lỗ 5% trong ngày hoặc thua 4 lệnh trong ngày thì nghỉ đến mai |
 
-**Nút GIỮ LÃI trên bảng** có 3 kiểu:
+**Nút LÃI trên bảng:** **KHÓA +1.5 GIÁ** (mặc định) → **BÁM SÓNG** (chạm P90 thì chốt 50% và dời SL ảo về hòa vốn, phần còn lại giữ tới sóng ngược) → **BÁM RỘNG** (như BÁM SÓNG, thêm kéo SL ảo cách đỉnh lãi 5 ATR).
 
-| Kiểu | Cách làm | Kết quả thử trên tick thật (2023–2024 / 2025–2026) |
-|---|---|---|
-| **BÁM SÓNG** (mặc định) | Như bảng trên | **+34% / +37%**, thắng 35%, sụt 14–15% |
-| **BÁM RỘNG** | Từ +2,5 giá, kéo SL ảo cách đỉnh lãi 5 ATR | +19% / +29%, thắng 35%, sụt 15% |
-| **KHÓA SỚM** | Từ +2,5 giá khóa lãi ngay, bám cách đỉnh 1,5 ATR | **−7% / −7%**, thắng 68% / 77%, sụt 12% |
-
-KHÓA SỚM là kiểu bạn yêu cầu trước đây. Nó **thắng nhiều lệnh hơn** nhưng cắt mất các sóng dài, nên không được chọn làm mặc định.
+Muốn có thêm lớp bảo vệ khi mất mạng: bật `InpEmergencySL`. Bot đặt một SL thật xa gấp 1,5 lần SL ảo, nhưng khi đó sàn sẽ nhìn thấy.
 
 ---
 
-## 5. Kết quả kiểm tra
+## 5. Kết quả kiểm tra trên tick thật
 
-**Chỉ báo trong bot so với chỉ báo gốc:** đặt hai bên cạnh nhau trên cùng một chart, cho giá chạy từng bước (kéo dài sóng, hồi, đảo chiều, nến mới) rồi so vị trí và giá từng đoạn sóng, sóng hiện tại, P50/P75/P90. **650 lần so, 6.616 đoạn sóng, 0 lần lệch** (vàng M15, M30, H1 và USDJPY M15, H1, với 3 bộ tham số khác nhau). Các số trên bảng thống kê cũng trùng từng số.
+XAUUSD Dukascopy, 260 triệu tick, spread thật, chạy bằng chính mã của bot trên sàn giả lập. Vốn đầu mỗi giai đoạn 10.000 USD, rủi ro 0,25%, không có SL thật. Mỗi ô là vốn cuối giai đoạn (USD).
 
-**Chạy mã bot trên tick thật:** XAUUSD Dukascopy, 260 triệu tick, spread thật, rủi ro 0,25%, vốn đầu mỗi giai đoạn 10.000 USD.
+| Nút VÀO | Nút LÃI | 03/2023 – 12/2024 | 03/2025 – 12/2026 |
+|---|---|---|---|
+| **MỌI ĐỈNH ĐÁY** (mặc định) | **KHÓA +1.5 GIÁ** (mặc định) | **5.087** (−49%)<br>5.288 lệnh, thắng 67%, sụt 49% | **3.752** (−62%)<br>7.249 lệnh, thắng 83%, sụt 63% |
+| CHẶT | KHÓA +1.5 GIÁ | 8.718 (−13%)<br>1.661 lệnh, thắng 76%, sụt 14% | 8.883 (−11%)<br>1.814 lệnh, thắng 88%, sụt 12% |
+| **CHẶT** | **BÁM SÓNG** | **13.429 (+34%)**<br>1.255 lệnh, thắng 35%, sụt 14% | **13.360 (+34%)**<br>1.247 lệnh, thắng 33%, sụt 16% |
+| CHẶT | BÁM RỘNG | 11.855 (+19%)<br>1.289 lệnh, sụt 15% | 12.658 (+27%)<br>1.284 lệnh, sụt 17% |
 
-| Giai đoạn | Số lệnh | Tỷ lệ thắng | Hệ số lợi nhuận | Vốn cuối | Sụt giảm lớn nhất |
-|---|---|---|---|---|---|
-| 03/2023 – 12/2024 | 1.254 | 35% | 1,21 | 13.428 | 13,7% |
-| 03/2025 – 12/2026 | 1.246 | 34% | 1,19 | 13.748 | 14,6% |
+**Vì sao khóa lãi sớm mà vẫn lỗ?** Trung bình mỗi lệnh thắng được **1,6 giá**, còn mỗi lệnh thua mất **4,2 giá** (2023–2024) và **12,4 giá** (2025–2026). Trước khi trừ spread, luật này chỉ hòa vốn; spread đo được trung bình 0,36 giá (2023–2024) và 0,61 giá (2025–2026) mỗi lệnh biến nó thành lỗ.
 
-| Theo năm | Lãi (USD) | | Theo khung | Lãi (R) 2023–24 | Lãi (R) 2025–26 |
-|---|---|---|---|---|---|
-| 2023 (10 tháng) | +1.375 | | M15 | +70 | +85 |
-| 2024 | +2.053 | | M30 | +34 | +22 |
-| 2025 (10 tháng) | +2.360 | | H1 | +29 | +40 |
-| 2026 | +1.388 | | | | |
+**Đã thử để cứu luật này, chưa cách nào có lãi ổn định:** 224 cách đặt SL và khoảng bám trên mỗi khung; chờ giá hồi 30–70% rồi mới vào; vào sớm ngay khi đỉnh/đáy đang hình thành; sàn chi phí thấp 0,2 giá; vào tại mức P50, P75, P90 (riêng BUY M30 tại P50 có lãi, nhưng lệch mức vào một chút là mất, còn SELL thì mức nào cũng lỗ). Thử thêm khoảng 167.000 cách ghép bộ lọc: số cách có lãi ở cả hai giai đoạn không nhiều hơn mức may rủi.
 
-Vốn 100.000 USD (lot chia được tại TP1) cho kết quả gần giống: +34% và +30%, sụt 15–17%.
+**Lưu ý về CHẶT + BÁM SÓNG:** thắng chỉ khoảng 35% số lệnh, từng thua 19 lệnh liên tiếp, và chỉ khoảng một nửa số tháng có lãi. Luật được chọn trên chính dữ liệu này nên kết quả thật có thể kém hơn; thử trên nến 2012–2022 chỉ gần hòa vốn.
 
-1R là số tiền rủi ro ban đầu của một lệnh. Hệ số lợi nhuận trên 1 là có lãi.
+Các số trên **chưa trừ phí qua đêm và hoa hồng**. Trượt giá sẽ làm kết quả xấu thêm.
 
-- **Chỉ khoảng một nửa số tháng có lãi** (12/22 tháng ở mỗi giai đoạn). Từng có **19 lệnh thua liên tiếp**.
-- **Chưa trừ phí qua đêm (swap)**: ước tính mất khoảng 10–20% số lãi trên. Phí hoa hồng 7 USD/lot của tài khoản ECN lấy thêm khoảng 4–10%.
-- **Trượt giá**: trượt 0,2 giá mỗi lệnh và trễ 0,3 giây làm lãi giảm khoảng 15–40%. Nên chọn sàn spread thấp.
-- Thử thêm bằng nến M15 các năm 2012–2022: chỉ gần hòa vốn (có năm lãi, có năm lỗ).
-- Luật được chọn sau khi thử nhiều phương án trên chính các dữ liệu này, nên kết quả thật có thể kém hơn.
+**Chỉ báo trong bot so với chỉ báo gốc:** 650 lần so, 6.616 đoạn sóng, 0 lần lệch.
 
-**Các tình huống đã chạy, 0 lỗi quản lý lệnh:** USD, CENT, ECN/Netting có phí, sàn từ chối 2/3 số lần gửi lệnh, sàn không cho đặt SL khi mở, lot tối thiểu 0,1, vốn 200 và 1.000 USD, tắt/mở lại bot giữa chừng, từng nút trên bảng. Lệnh tay của bạn không bị đụng tới.
+**Các tình huống đã chạy, 0 lỗi quản lý lệnh; ở chế độ mặc định sàn không lần nào thấy SL/TP:** USD, CENT, ECN có phí (Hedging và Netting), sàn từ chối 2/3 số lần gửi lệnh, vốn 1.000 USD, tắt/mở lại bot giữa chừng, nâng cấp từ lệnh của v1.00. Lệnh tay của bạn không bị đụng tới.
 
-**Chưa kiểm tra được:** chưa đặt lệnh trên tài khoản sàn thật và chưa chạy bằng Strategy Tester (cần đăng nhập tài khoản sàn). Phần khớp lệnh ở trên dùng sàn giả lập.
+**Chưa kiểm tra được:** tài khoản sàn thật và Strategy Tester (cần đăng nhập tài khoản sàn).
 
 ---
 
 ## 6. Bot chưa vào lệnh? Xem bảng bên phải
 
-Mỗi sóng mới bị bỏ đều ghi lý do trong khung nhật ký, ví dụ `16:45 M15 sóng TĂNG: bỏ, sóng H1 đang GIẢM`.
+Mỗi con số mới đều được ghi trong khung nhật ký: bot vào lệnh nào, hoặc bỏ vì lý do gì. Ví dụ `17:15 M15 đáy 237p: bỏ, đã thua 4 lệnh hôm nay`.
 
 | Dòng Trạng thái | Việc cần làm |
 |---|---|
-| SẴN SÀNG, CHỜ SÓNG MỚI | Không cần làm gì, chưa có sóng hợp lệ |
+| SẴN SÀNG, CHỜ SỐ MỚI | Không cần làm gì, chưa có số mới |
 | CHƯA BẬT NÚT ALGO TRADING | Bấm nút Algo Trading trên thanh công cụ |
 | BẬT 'ALLOW ALGO TRADING' CHO BOT (F7) | Bấm F7 trên chart, tab Common, tick ô đó |
 | THỊ TRƯỜNG ĐÓNG CỬA | Cuối tuần hoặc ngày lễ, chờ mở cửa |
@@ -151,9 +132,12 @@ Mỗi sóng mới bị bỏ đều ghi lý do trong khung nhật ký, ví dụ `
 |---|---|---|
 | `InpM15`, `InpM30`, `InpH1` | true | Bật/tắt từng khung (có nút trên bảng) |
 | `InpAllowBuy`, `InpAllowSell` | true | Cho phép BUY / SELL (có nút trên bảng) |
-| `InpFilter` | CHẶT | Bộ lọc sóng (có nút trên bảng) |
-| `InpLockMode` | BÁM SÓNG | Kiểu giữ lãi (có nút trên bảng) |
-| `InpTP1Level`, `InpTP1ClosePct` | P90; 50 | Mục tiêu TP1 và phần chốt. Đặt 0% = không chốt bớt, chỉ dời SL về hòa vốn: khi mô phỏng cách này lãi hơn |
+| `InpFilter` | MỌI ĐỈNH ĐÁY | Cách vào lệnh (nút VÀO trên bảng) |
+| `InpLockMode` | KHÓA +1.5 GIÁ | Kiểu giữ lãi (nút LÃI trên bảng) |
+| `InpLockStart`, `InpTightGia` | 1,5; 0,5 | Bắt đầu khóa khi lãi bao nhiêu giá; mức chốt cách đỉnh lãi bao nhiêu giá |
+| `InpMaxSLGia` | 0 | Ép SL ảo không rộng hơn N giá (0 = đúng tại đỉnh/đáy) |
+| `InpEmergencySL`, `InpLockRealSL`, `InpRealTP` | false | Bật thì bot đặt SL/TP thật và **sàn sẽ nhìn thấy** |
+| `InpTP1Level`, `InpTP1ClosePct` | P90; 50 | Mục tiêu TP1 và phần chốt (chỉ dùng khi LÃI là BÁM SÓNG hoặc BÁM RỘNG) |
 | `InpTP2Level` | Không dùng | Chọn P50/P75/P90 nếu muốn chốt hết tại mục tiêu của chỉ báo |
 | `InpRiskPct`, `InpFixedLot` | 0,25; 0,01 | Rủi ro % vốn mỗi lệnh. Đặt 0 để dùng lot cố định |
 | `InpMaxMinLotRiskPct` | 2 | Bỏ lệnh nếu 1 SL với lot tối thiểu vượt % vốn này |

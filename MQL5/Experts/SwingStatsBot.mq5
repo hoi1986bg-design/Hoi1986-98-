@@ -13,30 +13,31 @@
 //|    vị số nến, độ hồi, xác suất kéo tới P75/P90.                  |
 //|  - Mục tiêu: P50/P75/P90 tính từ chân sóng hiện tại.             |
 //|                                                                  |
-//| LUẬT VÀO LỆNH (chỉ báo gốc không có mũi tên mua/bán)              |
-//|  - Có SÓNG MỚI ở M15, M30 hoặc H1: vào theo chiều sóng, ngay khi |
-//|    nến đóng. Mỗi khung một lệnh.                                 |
-//|  - Lọc CHẶT (mặc định): sóng của cả 3 khung cùng chiều, và sóng  |
-//|    hồi vừa xong không dài hơn trung vị số nến của chỉ báo.       |
+//| LUẬT VÀO LỆNH: đúng theo con số chỉ báo in trên chart            |
+//|  - Số XANH hiện ở ĐỈNH: SELL.   Số ĐỎ hiện ở ĐÁY: BUY.           |
+//|  - Con số chỉ hiện khi giá đã quay đầu đủ 2 x ATR và nến đã đóng,|
+//|    bot vào ngay lúc đó. Mỗi khung M15 / M30 / H1 một lệnh riêng. |
+//|  - Có thể lọc bớt: 3 khung cùng chiều, hoặc thêm sóng hồi ngắn.  |
 //|                                                                  |
-//| QUẢN LÝ LỆNH                                                     |
-//|  - SL ẢO tại chân sóng. Sàn chỉ thấy SL CỨU HỘ đặt xa hơn.       |
-//|  - Chạm P90: chốt một phần, dời SL ảo về hòa vốn.                |
-//|  - Phần còn lại giữ tới khi chỉ báo cho sóng ngược chiều hợp lệ. |
-//|  - Có thể chọn kéo SL theo giá, hoặc khóa lãi từ 2.5 giá.        |
+//| QUẢN LÝ LỆNH (ăn ngắn)                                           |
+//|  - SL ẢO tại đúng đỉnh/đáy của con số. Không gửi SL/TP lên sàn;  |
+//|    đường SL ẢO vẫn hiện trên chart của bạn.                      |
+//|  - Lãi +1.5 giá: khóa lãi, kéo mức chốt bám theo giá.            |
+//|  - Khung đó hiện số ngược lại: đóng lệnh, vào chiều mới.         |
+//|  - Kiểu BÁM SÓNG: chốt một phần tại P90, giữ tới sóng ngược.     |
 //|                                                                  |
 //| Chạy mọi sàn: tự nhận hậu tố symbol, số lẻ, kiểu khớp lệnh,      |
 //| stops/freeze level, lot min/step, tài khoản USD/CENT/ECN,        |
 //| Hedging và Netting.                                              |
 //+------------------------------------------------------------------+
 #property copyright   "hoi1986"
-#property version     "1.00"
+#property version     "1.10"
 #property description "Bot 3 khung M15, M30, H1 đã tích hợp sẵn bộ chỉ báo Swing Statistics Full Suite."
-#property description "Không cần file chỉ báo, không cần bật DLL. SL ảo tại chân sóng, chốt lời theo P50/P75/P90."
+#property description "Không cần file chỉ báo, không cần bật DLL. Số xanh ở đỉnh: SELL. Số đỏ ở đáy: BUY. SL ảo, khóa lãi từ 1.5 giá."
 #property description "Gắn vào MỘT chart vàng (khung nào cũng được) và bật Algo Trading."
 
 #define EA_NAME    "SWING STATS BOT"
-#define EA_VERSION "1.00"
+#define EA_VERSION "1.10"
 #define PFX        "SSB_"
 #define NTF        3
 #define MIN_SWINGS 30
@@ -68,16 +69,16 @@
 
 enum ENUM_FILTER
   {
-   FILTER_FULL = 0, // CHẶT: 3 khung cùng chiều + sóng hồi ngắn (nên dùng)
+   FILTER_FULL = 0, // CHẶT: 3 khung cùng chiều + sóng hồi ngắn
    FILTER_TF   = 1, // 3 KHUNG: chỉ cần 3 khung cùng chiều
-   FILTER_OFF  = 2  // MỌI SÓNG: vào tất cả sóng mới (nhiều lệnh, đã thử là lỗ)
+   FILTER_OFF  = 2  // MỌI ĐỈNH ĐÁY: xanh SELL, đỏ BUY (tick thật: LỖ)
   };
 
 enum ENUM_LOCK
   {
    LOCK_WAVE  = 0,  // BÁM SÓNG: chạm TP1 thì dời về hòa vốn, giữ tới sóng ngược
    LOCK_WIDE  = 1,  // BÁM RỘNG: thêm kéo SL cách đỉnh lãi 5 ATR
-   LOCK_TIGHT = 2   // KHÓA SỚM: từ +2.5 giá là khóa lãi, bám sát giá
+   LOCK_TIGHT = 2   // KHÓA +1.5 GIÁ: ăn ngắn, khóa lãi rồi bám sát giá
   };
 
 enum ENUM_TPL
@@ -94,7 +95,7 @@ input bool   InpM30               = true;   // Vào lệnh theo khung M30
 input bool   InpH1                = true;   // Vào lệnh theo khung H1
 input bool   InpAllowBuy          = true;   // Cho phép BUY
 input bool   InpAllowSell         = true;   // Cho phép SELL
-input ENUM_FILTER InpFilter       = FILTER_FULL; // Bộ lọc sóng
+input ENUM_FILTER InpFilter       = FILTER_OFF; // Vào lệnh theo
 input double InpPullbackX         = 1.0;    // Sóng hồi tối đa = x lần trung vị số nến (lọc CHẶT)
 input double InpMinRetrace        = 0.0;    // Sóng mới phải hồi ít nhất % sóng trước (0 = tắt)
 input int    InpMaxEntryDelayMin  = 5;      // Chỉ vào trong N phút đầu nến mới
@@ -110,21 +111,22 @@ input int    InpMaxBarsCalc       = 3000;   // Số nến tính mỗi khung
 input group "=== 3. SL ẢO ==="
 input double InpSLBufferATR       = 0.0;    // Đệm SL ngoài chân sóng (x ATR, 0 = đúng chân sóng)
 input double InpMaxSLATR          = 0.0;    // Ép SL ảo không rộng hơn x ATR (0 = không ép)
-input bool   InpEmergencySL       = true;   // Đặt SL CỨU HỘ thật trên sàn, xa hơn SL ảo (nên bật)
+input double InpMaxSLGia          = 0.0;    // Ép SL ảo không rộng hơn N GIÁ (0 = không ép)
+input bool   InpEmergencySL       = false;  // Đặt thêm SL CỨU HỘ thật trên sàn (sàn sẽ nhìn thấy)
 input double InpEmergencyMult     = 1.5;    // SL cứu hộ = x lần khoảng SL ảo
 
 input group "=== 4. CHỐT LỜI VÀ KHÓA LÃI ==="
-input ENUM_LOCK InpLockMode       = LOCK_WAVE; // Kiểu giữ lãi
+input ENUM_LOCK InpLockMode       = LOCK_TIGHT; // Kiểu giữ lãi
 input ENUM_TPL  InpTP1Level       = TPL_P90; // TP1: chốt một phần tại
 input double InpTP1ClosePct       = 50.0;   // TP1: chốt % lot (0 = chỉ dời SL về hòa vốn)
 input ENUM_TPL  InpTP2Level       = TPL_NONE; // TP2: chốt hết tại (Không dùng = giữ tới sóng ngược)
-input bool   InpRealTP            = true;   // Đặt TP2 thật trên sàn (khi có dùng TP2)
-input double InpLockStart         = 2.5;    // Bắt đầu kéo SL khi lãi bao nhiêu GIÁ (vàng: 1 giá = 1$)
+input bool   InpRealTP            = false;  // Đặt TP2 thật trên sàn (sàn sẽ nhìn thấy)
+input double InpLockStart         = 1.5;    // Bắt đầu kéo SL khi lãi bao nhiêu GIÁ (vàng: 1 giá = 1$)
 input double InpLockMin           = 0.3;    // Hòa vốn / khóa lãi giữ ít nhất bao nhiêu GIÁ
 input double InpWideATR           = 5.0;    // BÁM RỘNG: cách đỉnh lãi x ATR
-input double InpTightATR          = 1.5;    // KHÓA SỚM: cách đỉnh lãi x ATR...
-input double InpTightGia          = 1.5;    // ...và ít nhất bao nhiêu GIÁ
-input bool   InpLockRealSL        = true;   // Khi đã khóa lãi: dời SL thật trên sàn về mức hòa vốn
+input double InpTightATR          = 0.0;    // KHÓA +1.5 GIÁ: mức chốt cách đỉnh lãi x ATR...
+input double InpTightGia          = 0.5;    // ...và ít nhất bao nhiêu GIÁ
+input bool   InpLockRealSL        = false;  // Khi đã khóa lãi: đặt SL thật trên sàn ở mức hòa vốn (sàn sẽ nhìn thấy)
 input double InpPriceUnit         = 0.0;    // 1 "giá" = bao nhiêu đơn vị giá (0 = tự động: vàng 1)
 
 input group "=== 5. VỐN VÀ BẢO VỆ ==="
@@ -180,7 +182,8 @@ struct SSig                 // sóng mới vừa được xác nhận
    int      dir;            // +1 sóng tăng, -1 sóng giảm
    double   close;
    double   atr;
-   double   sl;             // chân sóng
+   double   sl;             // chân sóng = đỉnh/đáy vừa in số
+   double   sz;             // con số của đỉnh/đáy đó (cỡ sóng vừa xong)
    double   lv[4];          // [1] P50, [2] P75, [3] P90
    int      pb;             // số nến của sóng hồi vừa xong
    double   mb;             // trung vị số nến
@@ -477,6 +480,7 @@ private:
          sig.close = close;
          sig.atr = atr;
          sig.sl = pv[npv - 1].p;
+         sig.sz = prior;
          sig.lv[0] = 0.0;
          sig.lv[1] = sig.sl + dir * p50;
          sig.lv[2] = sig.sl + dir * p75;
@@ -680,13 +684,19 @@ string WaveName(const int d) { return (d > 0 ? "TĂNG" : (d < 0 ? "GIẢM" : "-"
 
 string FilterName(const int m)
   {
-   return (m == FILTER_FULL ? "CHẶT" : (m == FILTER_TF ? "3 KHUNG" : "MỌI SÓNG"));
+   return (m == FILTER_FULL ? "CHẶT" : (m == FILTER_TF ? "3 KHUNG" : "MỌI ĐỈNH ĐÁY"));
   }
 
 string LockName(const int m)
   {
-   return (m == LOCK_WAVE ? "BÁM SÓNG" : (m == LOCK_WIDE ? "BÁM RỘNG" : "KHÓA SỚM"));
+   return (m == LOCK_WAVE ? "BÁM SÓNG" : (m == LOCK_WIDE ? "BÁM RỘNG" : "KHÓA +" + DoubleToString(InpLockStart, 1) + " GIÁ"));
   }
+
+//--- MỌI ĐỈNH ĐÁY: mỗi khung tự vào theo con số của khung đó, không xét khung khác (Netting chỉ giữ được 1 lệnh)
+bool Separate() { return (g_filter == FILTER_OFF && !g_netting); }
+
+//--- "đỉnh 383p" / "đáy 154p" của tín hiệu
+string TagName(const SSig &s) { return (s.dir < 0 ? "đỉnh " : "đáy ") + DoubleToString(s.sz / (g_unit * 0.1), 0) + "p"; }
 
 //--- số liệu của cả 3 khung đã theo kịp giá hiện tại chưa
 bool AllFresh(string &why)
@@ -756,7 +766,7 @@ string WhyName(const int w)
    return "";
   }
 
-//--- ghi chú lệnh gửi lên sàn: chỉ dùng chữ không dấu
+//--- lý do đóng, chỉ ghi trong nhật ký của bot (không gửi lên sàn)
 string WhyTag(const int w)
   {
    const string t[8] = {"", "SL", "LOCK", "TP2", "FLIP", "FRI", "DAY", "HAND"};
@@ -1129,7 +1139,7 @@ bool CloseVolume(const int k, const ulong ticket, const int dir, const double vo
    req.price     = (dir > 0 ? g_tk.bid : g_tk.ask);
    req.deviation = SlipPoints();
    req.magic     = MagicOf(k);
-   req.comment   = "SSB " + TFN[k] + " " + why;
+   req.comment   = "SSB " + TFN[k];            // không cho sàn biết lý do đóng
    if(SendDeal(req, res))
       return true;
    Log(StringFormat("%s đóng lệnh (%s) chưa được: %u %s", TFN[k], why, res.retcode, res.comment), C_RED);
@@ -1248,6 +1258,8 @@ double SignalSL(const SSig &s)
    double sl = s.sl - s.dir * InpSLBufferATR * s.atr;
    if(InpMaxSLATR > 0.0 && s.dir * (s.close - sl) > InpMaxSLATR * s.atr)
       sl = s.close - s.dir * InpMaxSLATR * s.atr;
+   if(InpMaxSLGia > 0.0 && s.dir * (s.close - sl) > InpMaxSLGia * g_unit)
+      sl = s.close - s.dir * InpMaxSLGia * g_unit;
    return NormPrice(sl);
   }
 
@@ -1374,6 +1386,15 @@ bool DragSL(const int k, const double lv)
   }
 
 //--- SL cứu hộ / TP2 thật trên sàn
+//--- SL thật đang có trên sàn có phải do bot đặt (bản cũ, hoặc lúc bật SL cứu hộ)? SL bạn tự đặt tay thì không đụng tới
+bool OwnRealSL(const int k, const double cur)
+  {
+   double e = g_t[k].entry, r = (g_t[k].lockLv < 0.0 ? -g_t[k].lockLv : 0.0);
+   if(MathAbs(cur - (e + g_t[k].dir * LockMinPrice())) <= 2.0 * g_tick)
+      return true;
+   return (r > 0.0 && MathAbs(g_t[k].dir * (e - cur) - InpEmergencyMult * r) <= 0.1 * r);
+  }
+
 void SyncRealStops(const int k, const double cp)
   {
    if(NowMs() < g_nextMod[k] || g_t[k].why != WHY_NONE)
@@ -1385,6 +1406,10 @@ void SyncRealStops(const int k, const double cp)
       wantSL = NormPrice(g_t[k].entry - d * InpEmergencyMult * (g_t[k].lockLv < 0.0 ? -g_t[k].lockLv : 2.5 * g_t[k].atr));
    if(InpLockRealSL && g_t[k].locked && !g_t[k].realMoved)
       wantSL = NormPrice(g_t[k].entry + d * LockMinPrice());
+   if(!InpEmergencySL && !InpLockRealSL && curSL > 0.0 && OwnRealSL(k, curSL))
+      wantSL = 0.0;                         // không để sàn thấy SL: gỡ SL thật bot đã đặt trước đây
+   if(!InpRealTP && curTP > 0.0 && MathAbs(curTP - g_t[k].t2) <= 2.0 * g_tick)
+      wantTP = 0.0;
    if(InpRealTP && g_t[k].t2 > 0.0 && curTP <= 0.0)
       wantTP = g_t[k].t2;
    bool chSL = (MathAbs(wantSL - curSL) > g_tick * 0.5), chTP = (MathAbs(wantTP - curTP) > g_tick * 0.5);
@@ -1409,9 +1434,11 @@ void SyncRealStops(const int k, const double cp)
    g_nextMod[k] = NowMs() + 1000;
    if(ModifyStops(k, g_t[k].ticket, wantSL, wantTP))
      {
+      if(chSL && wantSL <= 0.0)
+         Log(TFN[k] + " đã gỡ SL thật khỏi sàn, chỉ còn SL ảo", C_GOLD);
       if(chSL && g_t[k].locked)
         {
-         g_t[k].realMoved = true;
+         g_t[k].realMoved = (wantSL > 0.0);
          SaveTrade(k);
         }
      }
@@ -1501,7 +1528,7 @@ void ManageTrade(const int k)
      }
 
    //--- TP1: chốt một phần rồi dời SL ảo về hòa vốn
-   if(!g_t[k].done1 && g_t[k].t1 > 0.0 && d * (cp - g_t[k].t1) >= 0.0)
+   if(g_lock != LOCK_TIGHT && !g_t[k].done1 && g_t[k].t1 > 0.0 && d * (cp - g_t[k].t1) >= 0.0)
      {
       double part = FloorLots(g_t[k].lots0 * InpTP1ClosePct / 100.0);
       double vmin = SymbolInfoDouble(g_sym, SYMBOL_VOLUME_MIN);
@@ -1536,7 +1563,7 @@ void SigDone(const int k, const string msg, const color c = C_DIM)
    g_sigDone[k] = g_pend[k].bar;
    GvSet(Sk(k, "sd"), (double)(long)g_pend[k].bar);
    if(msg != "")
-      Log(StringFormat("%s sóng %s: %s", TFN[k], WaveName(g_pend[k].dir), msg), c);
+      Log(StringFormat("%s %s: %s", TFN[k], TagName(g_pend[k]), msg), c);
   }
 
 double CalcLots(const int dir, const double price, const double dist, string &why)
@@ -1606,7 +1633,7 @@ void JudgeSignal(const int k)
       return;
      }
    string why = "";
-   if(!AllFresh(why))
+   if(g_filter != FILTER_OFF && !AllFresh(why))
      {
       g_wait[k] = why;
       if((long)TimeCurrent() > (long)g_s[k].cur + g_s[k].sec)
@@ -1623,7 +1650,7 @@ void JudgeSignal(const int k)
    if(!InpCloseOnOpposite)
       return;
    for(int w = 0; w < NTF; w++)
-      if(g_t[w].on && g_t[w].dir != g_pend[k].dir && g_t[w].why == WHY_NONE && (g_filter != FILTER_OFF || w <= k))
+      if(g_t[w].on && g_t[w].dir != g_pend[k].dir && g_t[w].why == WHY_NONE && (w == k || (!Separate() && (g_filter != FILTER_OFF || w < k))))
         {
          g_t[w].why = WHY_FLIP;
          SaveTrade(w);
@@ -1684,6 +1711,8 @@ void TryEntry(const int k)
            }
          continue;
         }
+      if(w != k && Separate())
+         continue;                          // khung khác đang giữ chiều kia: không liên quan
       if(g_t[w].why == WHY_NONE)            // không ôm hai chiều cùng lúc
         {
          SigDone(k, "bỏ, đang giữ lệnh " + TFN[w] + " ngược chiều");
@@ -1779,8 +1808,9 @@ void TryEntry(const int k)
    g_t[k].done1 = (t1 <= 0.0);
    SaveTrade(k);
    SigDone(k, "");
-   string tp = (t1 > 0.0 ? ", TP1 " + Px(t1) : "") + (t2 > 0.0 ? ", TP2 " + Px(t2) : ", giữ tới sóng ngược");
-   Notify(StringFormat("%s MỞ %s %s lot tại %s, SL ảo %s%s", TFN[k], DirName(dir), DoubleToString(lots, VolDigits()), Px(fill), Px(sl), tp),
+   string tp = (g_lock == LOCK_TIGHT ? (t2 > 0.0 ? ", TP2 " + Px(t2) : "") + ", khóa từ +" + DoubleToString(InpLockStart, 1) + " giá"
+                : (t1 > 0.0 ? ", TP1 " + Px(t1) : "") + (t2 > 0.0 ? ", TP2 " + Px(t2) : ", giữ tới sóng ngược"));
+   Notify(StringFormat("%s %s: %s %s lot tại %s, SL ảo %s%s", TFN[k], TagName(g_pend[k]), DirName(dir), DoubleToString(lots, VolDigits()), Px(fill), Px(sl), tp),
           (dir > 0 ? C_GREEN : C_RED));
    Csv(k, "OPEN", dir, lots, fill, sl, t1, t2, 0.0, StringFormat("song moi %.0f%% trung vi, hoi %.0f%%, song hoi %d nen, ATR %.2f, SL cuu ho %s, rui ro %.2f",
        g_pend[k].ratio * 100.0, g_pend[k].retr * 100.0, g_pend[k].pb, atr, Px(rsl), risk));
@@ -1999,7 +2029,7 @@ void SelfCheck()
      }
    g_stateOk = true;
    g_stateC = C_GREEN;
-   g_state = "SẴN SÀNG, CHỜ SÓNG MỚI";
+   g_state = "SẴN SÀNG, CHỜ SỐ MỚI";
   }
 
 //--- vốn có đủ cho lot tối thiểu của khung k không (SL tại chân sóng thường khoảng 2.4 x ATR)
@@ -2204,7 +2234,7 @@ void DrawPanel()
      {
       string q = IntegerToString(k);
       Btn("bT" + q, x + 8, yy, 44, 19, TFN[k], (g_tf[k] ? C_GREEN : C_BG2), (g_tf[k] ? C_BG : C_DIM));
-      string tr = "đang tải", sg = "", st = "chờ sóng";
+      string tr = "đang tải", sg = "", st = "chờ số";
       color  tc = C_DIM, sc = C_DIM, oc = C_DIM;
       if(g_s[k].ok && g_s[k].npv > 0)
         {
@@ -2242,7 +2272,10 @@ void DrawPanel()
       yy += 22;
      }
    int al = Aligned();
-   Lbl("al", L, yy, (al == 0 ? "3 khung CHƯA cùng chiều: " + (g_filter == FILTER_OFF ? "vẫn vào (lọc đang tắt)" : "chưa vào lệnh mới")
+   if(g_filter == FILTER_OFF)
+      Lbl("al", L, yy, "Số XANH ở đỉnh: SELL.  Số ĐỎ ở đáy: BUY", C_GOLD, 8, "Segoe UI Semibold");
+   else
+      Lbl("al", L, yy, (al == 0 ? "3 khung CHƯA cùng chiều: chưa vào lệnh mới"
                      : "3 khung CÙNG " + WaveName(al) + ": chờ sóng mới để " + DirName(al)), (al == 0 ? C_ORANGE : WaveColor(al)), 8, "Segoe UI Semibold");
    yy += 16;
    //--- nhật ký: vì sao vào / không vào lệnh
@@ -2264,8 +2297,8 @@ void DrawPanel()
           (g_t[k].dir > 0 ? C_GREEN : C_RED), 8, "Segoe UI Semibold");
       Lbl("o" + IntegerToString(row * 3 + 1), Rr - 2, oy, (g_t[k].locked ? "KHÓA " + Gia(g_t[k].lockLv) + "   " : "") + Gia(pr) + " giá",
           (g_t[k].locked ? C_GOLD : (pr >= 0.0 ? C_GREEN : C_RED)), 8, "Segoe UI Semibold", ANCHOR_RIGHT_UPPER);
-      Lbl("o" + IntegerToString(row * 3 + 2), L + 2, oy + 16, "SL ảo " + Px(g_t[k].sl) + (g_t[k].t1 > 0.0 ? "   TP1 " + Px(g_t[k].t1) + (g_t[k].done1 ? " (xong)" : "") : "") +
-          (g_t[k].t2 > 0.0 ? "   TP2 " + Px(g_t[k].t2) : "   giữ tới sóng ngược"), C_DIM, 8);
+      Lbl("o" + IntegerToString(row * 3 + 2), L + 2, oy + 16, (g_t[k].locked ? "Mức chốt ảo " : "SL ảo ") + Px(g_t[k].sl) + (g_t[k].t1 > 0.0 && g_lock != LOCK_TIGHT ? "   TP1 " + Px(g_t[k].t1) + (g_t[k].done1 ? " (xong)" : "") : "") +
+          (g_t[k].t2 > 0.0 ? "   TP2 " + Px(g_t[k].t2) : (g_lock == LOCK_TIGHT ? (g_t[k].locked ? "   đang bám giá" : "   khóa từ +" + DoubleToString(InpLockStart, 1) + " giá") : "   giữ tới sóng ngược")), C_DIM, 8);
       row++;
      }
    if(row == 0)
@@ -2297,8 +2330,8 @@ void DrawPanel()
    Btn("bBuy", x + 8, yy, bw, 24, (g_buy ? "BUY: BẬT" : "BUY: TẮT"), (g_buy ? C_GREEN : C_BG2), (g_buy ? C_BG : C_DIM));
    Btn("bSell", x2, yy, bw, 24, (g_sell ? "SELL: BẬT" : "SELL: TẮT"), (g_sell ? C_RED : C_BG2), (g_sell ? C_BG : C_DIM));
    yy += 28;
-   Btn("bFilter", x + 8, yy, bw, 24, "LỌC: " + FilterName(g_filter), (g_filter == FILTER_OFF ? C_ORANGE : C_BG2), (g_filter == FILTER_OFF ? C_BG : C_TXT));
-   Btn("bLock", x2, yy, bw, 24, "GIỮ LÃI: " + LockName(g_lock), (g_lock == LOCK_TIGHT ? C_ORANGE : C_BG2), (g_lock == LOCK_TIGHT ? C_BG : C_TXT));
+   Btn("bFilter", x + 8, yy, bw, 24, "VÀO: " + FilterName(g_filter), C_BG2, C_TXT);
+   Btn("bLock", x2, yy, bw, 24, "LÃI: " + LockName(g_lock), C_BG2, C_TXT);
    yy += 28;
    Btn("bPause", x + 8, yy, bw, 24, (g_paused ? "CHẠY TIẾP" : "TẠM DỪNG"), (g_paused ? C_ORANGE : C_BG2), (g_paused ? C_BG : C_TXT));
    Btn("bInfo", x2, yy, bw, 24, (g_info ? "ẨN BẢNG CHỈ BÁO" : "HIỆN BẢNG CHỈ BÁO"), C_BG2, C_TXT);
@@ -2502,16 +2535,11 @@ void DrawSuite()
          string id = IntegerToString(np - j);
          Seg(PFX + "S_Z" + id, g_s[k].pv[j - 1].t, g_s[k].pv[j - 1].p, g_s[k].pv[j].t, g_s[k].pv[j].p, c, STYLE_SOLID, 2);
          Txt(PFX + "S_T" + id, g_s[k].pv[j].t, g_s[k].pv[j].p, Pip(MathAbs(g_s[k].pv[j].p - g_s[k].pv[j - 1].p)), c, 8, (s > 0 ? ANCHOR_LOWER : ANCHOR_UPPER));
-         //--- nến xác nhận: sóng mới bắt đầu ngược chiều sóng vừa xong, đây là lúc bot xét vào lệnh
-         string a = PFX + "S_A" + id;
-         ObjectCreate(0, a, OBJ_ARROW, 0, g_s[k].pv[j].cft, g_s[k].pv[j].p);
-         ObjectSetInteger(0, a, OBJPROP_ARROWCODE, (s > 0 ? 234 : 233));
-         ObjectSetInteger(0, a, OBJPROP_ANCHOR, (s > 0 ? ANCHOR_BOTTOM : ANCHOR_TOP));
-         ObjectSetInteger(0, a, OBJPROP_COLOR, WaveColor(-s));
-         ObjectSetInteger(0, a, OBJPROP_BACK, true);
-         ObjectSetInteger(0, a, OBJPROP_SELECTABLE, false);
-         ObjectSetInteger(0, a, OBJPROP_HIDDEN, true);
-         ObjectSetString(0, a, OBJPROP_TOOLTIP, "Xác nhận sóng " + WaveName(-s) + " " + TFN[k]);
+         //--- nến xác nhận: lúc con số hiện ra, cũng là lúc bot xét vào lệnh
+         int sh = iBarShift(g_sym, TFS[k], g_s[k].pv[j].cft, true);
+         if(sh >= 0)
+            Txt(PFX + "S_A" + id, g_s[k].pv[j].cft, (s > 0 ? iHigh(g_sym, TFS[k], sh) : iLow(g_sym, TFS[k], sh)), (s > 0 ? "SELL" : "BUY"),
+                (s > 0 ? C_ORANGE : C_BLUE), 7, (s > 0 ? ANCHOR_LOWER : ANCHOR_UPPER));
         }
       g_drawn = true;
      }
@@ -2536,17 +2564,42 @@ void DrawSuite()
      }
   }
 
-//--- đường SL ảo / TP của từng lệnh bot đang giữ
+//--- đường SL ảo / mức khóa lãi / TP của từng lệnh: chỉ vẽ trên chart này, sàn không nhìn thấy
 void DrawLines()
   {
+   int v = ViewTf();
+   datetime t = (g_s[v].ok ? g_s[v].cur : 0);
    for(int k = 0; k < NTF; k++)
      {
-      bool on = g_t[k].on, lk = (on && g_t[k].locked);
-      HLine(TFN[k] + "SL", (on && !lk ? g_t[k].sl : 0.0), C_RED, STYLE_DASH, TFN[k] + " SL ẢO");
+      bool on = g_t[k].on, lk = (on && g_t[k].locked), tp = (g_lock != LOCK_TIGHT);
+      string who = TFN[k] + " " + DirName(g_t[k].dir) + " ";
+      HLine(TFN[k] + "SL", (on && !lk ? g_t[k].sl : 0.0), C_RED, STYLE_SOLID, TFN[k] + " SL ẢO");
       HLine(TFN[k] + "LK", (lk ? g_t[k].sl : 0.0), C_GOLD, STYLE_SOLID, TFN[k] + " KHÓA LÃI");
-      HLine(TFN[k] + "T1", (on && !g_t[k].done1 ? g_t[k].t1 : 0.0), C_GREEN, STYLE_DOT, TFN[k] + " TP1");
+      HLine(TFN[k] + "T1", (on && tp && !g_t[k].done1 ? g_t[k].t1 : 0.0), C_GREEN, STYLE_DOT, TFN[k] + " TP1");
       HLine(TFN[k] + "T2", (on ? g_t[k].t2 : 0.0), C_GREEN, STYLE_DASH, TFN[k] + " TP2");
+      LineTag(TFN[k], (on ? g_t[k].sl : 0.0), t, (lk ? "KHÓA LÃI " : "SL ẢO ") + who + Px(g_t[k].sl), (lk ? C_GOLD : C_RED), g_t[k].dir);
      }
+  }
+
+//--- chữ ghi ở phía trong đường SL ảo, để không đè lên con số của đỉnh/đáy
+void LineTag(const string id, const double p, const datetime t, const string s, const color c, const int dir)
+  {
+   string n = PFX + "L_T" + id;
+   bool nw = false;
+   if(p <= 0.0 || t == 0)
+     {
+      for(int i = ArraySize(g_objN) - 1; i >= 0; i--)
+         if(g_objN[i] == n)
+           {
+            ArrayRemove(g_objN, i, 1);
+            ArrayRemove(g_objK, i, 1);
+            ObjectDelete(0, n);
+            g_drawn = true;
+           }
+      return;
+     }
+   if(ObjDirty(n, s + "|" + IntegerToString((long)t), nw))
+      Txt(n, t, p, s, c, 8, (dir > 0 ? ANCHOR_RIGHT_LOWER : ANCHOR_RIGHT_UPPER));
   }
 
 void Refresh(const bool force)
@@ -2696,8 +2749,12 @@ void StartReport()
          Alert("SWING BOT: vốn nhỏ so với lot tối thiểu, bot sẽ bỏ lệnh ở khung: " + s + " " + AccountInfoString(ACCOUNT_CURRENCY) +
                ". Dùng tài khoản CENT, nạp thêm, hoặc tự chấp nhận rủi ro bằng cách tăng 'bỏ lệnh nếu 1 SL > % vốn'.");
      }
+   if(!InpEmergencySL)
+      Log("SL chỉ là ảo: phải để MT5 chạy liên tục", C_ORANGE);
+   if(g_filter == FILTER_OFF)
+      Log("MỌI ĐỈNH ĐÁY: thử trên tick thật là LỖ, hãy chạy demo", C_ORANGE);
    int al = Aligned();
-   Log((al == 0 ? "Bot đã chạy. 3 khung chưa cùng chiều, chờ sóng mới" : "Bot đã chạy. 3 khung cùng " + WaveName(al) + ", chờ sóng mới"), C_TXT);
+   Log(g_filter == FILTER_OFF ? "Bot đã chạy. Chờ số mới ở đỉnh / đáy" : (al == 0 ? "Bot đã chạy. 3 khung chưa cùng chiều, chờ sóng mới" : "Bot đã chạy. 3 khung cùng " + WaveName(al) + ", chờ sóng mới"), C_TXT);
    int o = 0;
    if(!g_tester && InpServerGMT == 99 && DetectOffset(o) && o != g_off)
       Log(StringFormat("Kiểm tra giờ máy tính: máy tính ra GMT%+d, lịch sử ra GMT%+d", g_off / 3600, o / 3600), C_ORANGE);
@@ -2728,7 +2785,7 @@ int OnInit()
       Print("[SSB] Khóa lãi: mức bắt đầu > 0, khoảng bám > 0, mức hòa vốn phải nhỏ hơn mức bắt đầu");
       return INIT_PARAMETERS_INCORRECT;
      }
-   if(InpTP1ClosePct < 0.0 || InpTP1ClosePct > 100.0 || InpRiskPct < 0.0 || InpMaxSLATR < 0.0 || InpEmergencyMult < 1.0 ||
+   if(InpTP1ClosePct < 0.0 || InpTP1ClosePct > 100.0 || InpRiskPct < 0.0 || InpMaxSLATR < 0.0 || InpMaxSLGia < 0.0 || InpEmergencyMult < 1.0 ||
       InpSLBufferATR < 0.0 || InpMaxEntryDelayMin < 1 || InpMaxSpread <= 0.0)
      {
       Print("[SSB] Tham số không hợp lệ: TP1 % 0-100, rủi ro >= 0, SL cứu hộ >= 1, spread tối đa > 0");
@@ -2774,7 +2831,7 @@ int OnInit()
    LoadToggles();
    if(!g_tester)
       EventSetTimer(1);
-   PrintFormat("[SSB] %s v%s | %s | 1 giá = %s | %s | lọc %s | giữ lãi %s | BUY %s SELL %s", EA_NAME, EA_VERSION, g_sym,
+   PrintFormat("[SSB] %s v%s | %s | 1 giá = %s | %s | vào %s | lãi %s | BUY %s SELL %s", EA_NAME, EA_VERSION, g_sym,
                DoubleToString(g_unit, g_digits), (g_netting ? "NETTING" : "HEDGING"), FilterName(g_filter), LockName(g_lock),
                (g_buy ? "bật" : "tắt"), (g_sell ? "bật" : "tắt"));
    ResetDraw();
