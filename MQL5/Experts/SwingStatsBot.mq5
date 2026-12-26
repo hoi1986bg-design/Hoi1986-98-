@@ -31,13 +31,13 @@
 //| Hedging và Netting.                                              |
 //+------------------------------------------------------------------+
 #property copyright   "hoi1986"
-#property version     "1.10"
+#property version     "1.11"
 #property description "Bot 3 khung M15, M30, H1 đã tích hợp sẵn bộ chỉ báo Swing Statistics Full Suite."
 #property description "Không cần file chỉ báo, không cần bật DLL. Số xanh ở đỉnh: SELL. Số đỏ ở đáy: BUY. SL ảo, khóa lãi từ 1.5 giá."
 #property description "Gắn vào MỘT chart vàng (khung nào cũng được) và bật Algo Trading."
 
 #define EA_NAME    "SWING STATS BOT"
-#define EA_VERSION "1.10"
+#define EA_VERSION "1.11"
 #define PFX        "SSB_"
 #define NTF        3
 #define MIN_SWINGS 30
@@ -212,6 +212,10 @@ struct STrade
    int      why;        // lý do đang đóng (0 = không)
    double   lots0;
    ulong    openMs;
+   int      mv;         // số lần SL ảo đã dời
+   double   lv0;        // mức khóa lãi đầu tiên (tính từ entry)
+   double   lvLog;      // mức SL ảo đã ghi nhật ký gần nhất
+   datetime tOpen;      // giờ server lúc mở lệnh
   };
 
 string   g_sym = "";
@@ -222,6 +226,7 @@ double   g_unit = 1.0;      // 1 "giá"
 bool     g_netting = false;
 bool     g_tester = false;
 bool     g_draw = true;
+double   g_barPx = 8.0;     // bề rộng một nến trên chart (điểm ảnh)
 bool     g_ready = false;
 string   g_gvp = "";
 MqlTick  g_tk;
@@ -1216,6 +1221,8 @@ void SaveTrade(const int k)
    GvSet(Sk(k, "rm"), (g_t[k].realMoved ? 1.0 : 0.0));
    GvSet(Sk(k, "l0"), g_t[k].lots0);
    GvSet(Sk(k, "wy"), (double)g_t[k].why);
+   GvSet(Sk(k, "mv"), (double)g_t[k].mv);
+   GvSet(Sk(k, "l1"), g_t[k].lv0);
   }
 
 ulong FindOwn(const int k)
@@ -1287,6 +1294,7 @@ void AdoptPosition(const int k, const ulong tk)
    g_t[k].entry = PositionGetDouble(POSITION_PRICE_OPEN);
    g_t[k].lots0 = PositionGetDouble(POSITION_VOLUME);
    g_t[k].openMs = NowMs();
+   g_t[k].tOpen = (datetime)PositionGetInteger(POSITION_TIME);
    if((ulong)GvGet(Sk(k, "tk"), 0) == tk && GvGet(Sk(k, "sl"), 0) > 0.0)
      {
       g_t[k].sig = (datetime)(long)GvGet(Sk(k, "sg"), 0);
@@ -1301,6 +1309,9 @@ void AdoptPosition(const int k, const ulong tk)
       g_t[k].realMoved = (GvGet(Sk(k, "rm"), 0) > 0.5);
       g_t[k].lots0 = GvGet(Sk(k, "l0"), g_t[k].lots0);
       g_t[k].why = (int)GvGet(Sk(k, "wy"), 0);
+      g_t[k].mv = (int)GvGet(Sk(k, "mv"), 0);
+      g_t[k].lv0 = GvGet(Sk(k, "l1"), g_t[k].lockLv);
+      g_t[k].lvLog = g_t[k].lockLv;
       Log(StringFormat("%s nhận lại %s #%I64u, SL ảo %s", TFN[k], DirName(dir), tk, Px(g_t[k].sl)));
       return;
      }
@@ -1330,7 +1341,7 @@ void AdoptPosition(const int k, const ulong tk)
 
 void FinalizeTrade(const int k)
   {
-   double net = 0.0;
+   double net = 0.0, px = (g_t[k].dir > 0 ? g_tk.bid : g_tk.ask);
    long rs = -1;
    if(HistorySelectByPosition(g_t[k].posId))
       for(int i = 0; i < HistoryDealsTotal(); i++)
@@ -1339,7 +1350,10 @@ void FinalizeTrade(const int k)
          net += HistoryDealGetDouble(d, DEAL_PROFIT) + HistoryDealGetDouble(d, DEAL_SWAP) +
                 HistoryDealGetDouble(d, DEAL_COMMISSION) + HistoryDealGetDouble(d, DEAL_FEE);
          if(HistoryDealGetInteger(d, DEAL_ENTRY) != DEAL_ENTRY_IN)
+           {
             rs = HistoryDealGetInteger(d, DEAL_REASON);
+            px = HistoryDealGetDouble(d, DEAL_PRICE);
+           }
         }
    string why = WhyName(g_t[k].why);
    if(rs == DEAL_REASON_SL)
@@ -1350,7 +1364,9 @@ void FinalizeTrade(const int k)
       else
          if(why == "")
             why = "đóng tay / sàn đóng";
-   Notify(StringFormat("%s ĐÓNG %s %s: %s (đỉnh lãi %s giá)", TFN[k], DirName(g_t[k].dir), Money(net), why, Gia(g_t[k].peak)),
+   string how = (g_t[k].why == WHY_LOCK ? StringFormat("KHÓA %s, dời %d lần", Gia(g_t[k].lockLv), g_t[k].mv) : why);
+   DrawTrace(k, px, net);
+   Notify(StringFormat("%s ĐÓNG %s %s: %s (đỉnh %s)", TFN[k], DirName(g_t[k].dir), Money(net), how, Gia(g_t[k].peak)),
           (net >= 0.0 ? C_GREEN : C_RED));
    Csv(k, "CLOSE", g_t[k].dir, g_t[k].lots0, (g_t[k].dir > 0 ? g_tk.bid : g_tk.ask), g_t[k].sl, g_t[k].t1, g_t[k].t2, net, why);
    Snd(net >= 0.0 ? "news.wav" : "stops.wav");
@@ -1375,13 +1391,25 @@ bool DragSL(const int k, const double lv)
    double s = NormPrice(g_t[k].entry + d * lv);
    if(d * (s - g_t[k].sl) <= g_tick * 0.5)
       return false;
+   double old = g_t[k].lockLv;
    g_t[k].sl = s;
    g_t[k].lockLv = d * (s - g_t[k].entry);
+   if(g_t[k].mv == 0)
+      g_t[k].lvLog = old;
+   g_t[k].mv++;
    if(!g_t[k].locked && g_t[k].lockLv >= LockMinPrice() - g_tick)
      {
       g_t[k].locked = true;
-      Notify(StringFormat("%s KHÓA LÃI %s: lãi %s giá, SL ảo lên %s (%s giá)", TFN[k], DirName(d), Gia(g_t[k].peak), Px(s), Gia(g_t[k].lockLv)), C_GOLD);
+      g_t[k].lv0 = g_t[k].lockLv;
+      g_t[k].lvLog = g_t[k].lockLv;
+      Notify(StringFormat("%s KHÓA LÃI %s: lãi %s giá, SL ảo dời tới %s (%s)", TFN[k], DirName(d), Gia(g_t[k].peak), Px(s), Gia(g_t[k].lockLv)), C_GOLD);
      }
+   else
+      if(g_t[k].lockLv - g_t[k].lvLog >= MathMax(0.5 * g_unit, 0.25 * (g_t[k].peak - g_t[k].lockLv)))
+        {
+         g_t[k].lvLog = g_t[k].lockLv;
+         Log(StringFormat("%s %s SL ảo bám giá, dời tới %s (%s giá)", TFN[k], DirName(d), Px(s), Gia(g_t[k].lockLv)), (g_t[k].locked ? C_GOLD : C_TXT));
+        }
    return true;
   }
 
@@ -1804,6 +1832,7 @@ void TryEntry(const int k)
    g_t[k].t2 = t2;
    g_t[k].atr = atr;
    g_t[k].lots0 = lots;
+   g_t[k].tOpen = TimeCurrent();
    g_t[k].openMs = NowMs();
    g_t[k].done1 = (t1 <= 0.0);
    SaveTrade(k);
@@ -2214,6 +2243,28 @@ string Pc(const double v)  { return DoubleToString(v, 0) + "%"; }
 string Stage(const double r) { return (r < 0.9 ? "SỚM" : (r < 1.5 ? "CHÍN" : "KÉO DÀI")); }
 color  WaveColor(const int d) { return (d > 0 ? C_GREEN : C_RED); }
 
+//--- dòng ghi SL ảo của lệnh đang mở: đang ở đâu, khi nào sẽ dời
+string StopNote(const int k)
+  {
+   string s = "SL ảo " + Px(g_t[k].sl), t2 = (g_t[k].t2 > 0.0 ? "  TP2 " + Px(g_t[k].t2) : "");
+   if(g_t[k].locked)
+      return s + (g_lock == LOCK_WAVE ? " (khóa " + Gia(g_t[k].lockLv) + "), giữ tới sóng ngược" : StringFormat(" đang bám giá, đã dời %d lần", g_t[k].mv)) + t2;
+   if(g_lock == LOCK_TIGHT)
+      return s + StringFormat("  khóa khi lãi %s (đỉnh %s)", Gia(InpLockStart * g_unit), Gia(MathMax(0.0, g_t[k].peak))) + t2;
+   if(g_lock == LOCK_WIDE)
+      return s + StringFormat("  bám sau đỉnh %s ATR", DoubleToString(InpWideATR, 1)) + (g_t[k].mv > 0 ? StringFormat(", dời %d lần", g_t[k].mv) : "") + t2;
+   return s + (g_t[k].t1 > 0.0 ? "  đứng yên tới TP1 " + Px(g_t[k].t1) : "  đứng yên tới sóng ngược") + t2;
+  }
+
+string LockHelp()
+  {
+   if(g_lock == LOCK_TIGHT)
+      return StringFormat("LÃI: từ %s giá SL ảo bám cách đỉnh %s giá", Gia(InpLockStart * g_unit), DoubleToString(InpTightGia, 1));
+   if(g_lock == LOCK_WIDE)
+      return StringFormat("LÃI: SL ảo bám cách đỉnh lãi %s ATR", DoubleToString(InpWideATR, 1));
+   return "LÃI: SL ảo ĐỨNG YÊN tới TP1, không khóa sớm";
+  }
+
 //--- bảng điều khiển của bot (bên phải)
 void DrawPanel()
   {
@@ -2297,8 +2348,7 @@ void DrawPanel()
           (g_t[k].dir > 0 ? C_GREEN : C_RED), 8, "Segoe UI Semibold");
       Lbl("o" + IntegerToString(row * 3 + 1), Rr - 2, oy, (g_t[k].locked ? "KHÓA " + Gia(g_t[k].lockLv) + "   " : "") + Gia(pr) + " giá",
           (g_t[k].locked ? C_GOLD : (pr >= 0.0 ? C_GREEN : C_RED)), 8, "Segoe UI Semibold", ANCHOR_RIGHT_UPPER);
-      Lbl("o" + IntegerToString(row * 3 + 2), L + 2, oy + 16, (g_t[k].locked ? "Mức chốt ảo " : "SL ảo ") + Px(g_t[k].sl) + (g_t[k].t1 > 0.0 && g_lock != LOCK_TIGHT ? "   TP1 " + Px(g_t[k].t1) + (g_t[k].done1 ? " (xong)" : "") : "") +
-          (g_t[k].t2 > 0.0 ? "   TP2 " + Px(g_t[k].t2) : (g_lock == LOCK_TIGHT ? (g_t[k].locked ? "   đang bám giá" : "   khóa từ +" + DoubleToString(InpLockStart, 1) + " giá") : "   giữ tới sóng ngược")), C_DIM, 8);
+      Lbl("o" + IntegerToString(row * 3 + 2), L + 2, oy + 16, StopNote(k), (g_t[k].locked ? C_GOLD : C_DIM), 8);
       row++;
      }
    if(row == 0)
@@ -2564,11 +2614,34 @@ void DrawSuite()
      }
   }
 
+//--- vết của 10 lệnh vừa đóng: nét chấm vào -> ra, đoạn vàng = quãng SL ảo đã dời để khóa lãi, chữ = số giá ăn được
+int g_trace = 0;
+void DrawTrace(const int k, const double px, const double net)
+  {
+   if(!g_draw || !InpPanel)
+      return;
+   string id = IntegerToString(g_trace++ % 10);
+   ObjectsDeleteAll(0, PFX + "H_" + id);
+   int d = g_t[k].dir;
+   double got = d * (px - g_t[k].entry);
+   datetime t = TimeCurrent();
+   color c = (got >= 0.0 ? C_GREEN : C_RED);
+   Seg(PFX + "H_" + id + "E", g_t[k].tOpen, g_t[k].entry, t, px, c, STYLE_DOT, 1);
+   if(g_t[k].locked)
+      Seg(PFX + "H_" + id + "L", t, g_t[k].entry + d * g_t[k].lv0, t, g_t[k].sl, C_GOLD, STYLE_SOLID, 4);
+   string n = PFX + "H_" + id + "T";
+   int b = iBarShift(g_sym, _Period, t);                 // chữ nằm ngoài thân nến cho dễ đọc
+   double at = (d > 0 ? MathMax(px, iHigh(g_sym, _Period, b)) : MathMin(px, iLow(g_sym, _Period, b)));
+   Txt(n, t, (at > 0.0 ? at : px), TFN[k] + " " + Gia(got), c, 8, (d > 0 ? ANCHOR_LOWER : ANCHOR_UPPER));
+   ObjectSetString(0, n, OBJPROP_TOOLTIP, StringFormat("%s %s vào %s ra %s, SL ảo %s%s", TFN[k], DirName(d), Px(g_t[k].entry), Px(px),
+                   Px(g_t[k].sl), (g_t[k].locked ? StringFormat(" (đã dời %d lần, khóa từ %s)", g_t[k].mv, Px(g_t[k].entry + d * g_t[k].lv0)) : "")));
+   g_drawn = true;
+  }
+
 //--- đường SL ảo / mức khóa lãi / TP của từng lệnh: chỉ vẽ trên chart này, sàn không nhìn thấy
 void DrawLines()
   {
-   int v = ViewTf();
-   datetime t = (g_s[v].ok ? g_s[v].cur : 0);
+   datetime t0 = iTime(g_sym, _Period, 0), t1 = iTime(g_sym, _Period, (int)MathCeil(85.0 / g_barPx));   // chữ KHÓA LÃI lùi sang trái, tránh chữ P50/P75
    for(int k = 0; k < NTF; k++)
      {
       bool on = g_t[k].on, lk = (on && g_t[k].locked), tp = (g_lock != LOCK_TIGHT);
@@ -2577,7 +2650,7 @@ void DrawLines()
       HLine(TFN[k] + "LK", (lk ? g_t[k].sl : 0.0), C_GOLD, STYLE_SOLID, TFN[k] + " KHÓA LÃI");
       HLine(TFN[k] + "T1", (on && tp && !g_t[k].done1 ? g_t[k].t1 : 0.0), C_GREEN, STYLE_DOT, TFN[k] + " TP1");
       HLine(TFN[k] + "T2", (on ? g_t[k].t2 : 0.0), C_GREEN, STYLE_DASH, TFN[k] + " TP2");
-      LineTag(TFN[k], (on ? g_t[k].sl : 0.0), t, (lk ? "KHÓA LÃI " : "SL ẢO ") + who + Px(g_t[k].sl), (lk ? C_GOLD : C_RED), g_t[k].dir);
+      LineTag(TFN[k], (on ? g_t[k].sl : 0.0), (lk ? t1 : t0), (lk ? "KHÓA LÃI " : "SL ẢO ") + who + Px(g_t[k].sl) + (lk ? " (" + Gia(g_t[k].lockLv) + ")" : ""), (lk ? C_GOLD : C_RED), g_t[k].dir);
      }
   }
 
@@ -2753,6 +2826,7 @@ void StartReport()
       Log("SL chỉ là ảo: phải để MT5 chạy liên tục", C_ORANGE);
    if(g_filter == FILTER_OFF)
       Log("MỌI ĐỈNH ĐÁY: thử trên tick thật là LỖ, hãy chạy demo", C_ORANGE);
+   Log(LockHelp(), C_GOLD);
    int al = Aligned();
    Log(g_filter == FILTER_OFF ? "Bot đã chạy. Chờ số mới ở đỉnh / đáy" : (al == 0 ? "Bot đã chạy. 3 khung chưa cùng chiều, chờ sóng mới" : "Bot đã chạy. 3 khung cùng " + WaveName(al) + ", chờ sóng mới"), C_TXT);
    int o = 0;
@@ -2838,6 +2912,7 @@ int OnInit()
    if(g_draw)
      {
       g_width = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+      g_barPx = MathPow(2.0, (double)ChartGetInteger(0, CHART_SCALE));
       ChartSetInteger(0, CHART_EVENT_OBJECT_DELETE, true);
       ShiftChart(true);
       CheckOriginal();
@@ -2910,6 +2985,7 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
    if(id == CHARTEVENT_CHART_CHANGE)
      {
       int w = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+      g_barPx = MathPow(2.0, (double)ChartGetInteger(0, CHART_SCALE));
       if(w != g_width)
         {
          g_width = w;
@@ -2921,7 +2997,7 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
    if(id == CHARTEVENT_OBJECT_DELETE)
      {
       //--- ai đó xóa object của bảng: vẽ lại từ đầu
-      if(StringFind(sparam, PFX) == 0 && StringFind(sparam, PFX + "L_") != 0 && StringFind(sparam, PFX + "S_") != 0 && StringFind(sparam, PFX + "I_") != 0)
+      if(StringFind(sparam, PFX) == 0 && StringFind(sparam, PFX + "L_") != 0 && StringFind(sparam, PFX + "S_") != 0 && StringFind(sparam, PFX + "I_") != 0 && StringFind(sparam, PFX + "H_") != 0)
          ResetDraw();
       return;
      }
@@ -2944,7 +3020,10 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
                   g_filter = (g_filter + 1) % 3;
                else
                   if(n == "bLock")
+                    {
                      g_lock = (g_lock + 1) % 3;
+                     Log(LockHelp(), C_GOLD);
+                    }
                   else
                      if(StringLen(n) == 3 && StringSubstr(n, 0, 2) == "bT")
                        {
