@@ -165,9 +165,9 @@ Trên chart có bảng thông tin:
 
 ## 8. Kiểm chứng đã làm
 
-Trong môi trường viết mã **không có MetaEditor**, nên file chưa được biên dịch bằng trình biên dịch MQL5 thật. Bạn cần tự bấm F7 (mục 7). Nếu có lỗi, gửi lại thông báo lỗi để sửa.
+File đã biên dịch bằng MetaEditor: **0 lỗi, 0 cảnh báo**. Chưa backtest trong Strategy Tester và chưa chạy trên tài khoản của sàn.
 
-Thay vào đó, mã đã được kiểm tra như sau:
+Ngoài ra, mã đã được kiểm tra như sau:
 - Dịch tự động sang C++, chạy với một lớp giả lập API MQL5 và một mô phỏng thị trường vàng.
   - Mô phỏng: giá ngẫu nhiên có quán tính và biến động theo cụm, 4 tick/giây, spread ECN 0.07 ± 0.03, commission 3 USD/lot/chiều.
   - Số dư ban đầu 79 977.28, giống video.
